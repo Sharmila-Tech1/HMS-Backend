@@ -1,0 +1,64 @@
+const Joi = require("joi");
+const service = require("./doctor-registration.service");
+const { success } = require("../../utils/response");
+const { asyncHandler } = require("../../middleware/error.middleware");
+const { createAccountSchema } = require("../accounts/accounts.controller").schemas;
+
+const optional = (schema) => schema.allow(null, "").empty("").default(null);
+const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const time = Joi.string().pattern(/^([01]\d|2[0-3]):[0-5]\d$/).messages({ "string.pattern.base": "{#label} must be HH:mm (24-hour)." });
+
+// The form's doctor details. Lengths mirror the sp_Doctor_* parameters.
+const profileFields = {
+  firstName: Joi.string().trim().max(50).required(),
+  lastName: optional(Joi.string().trim().max(50)),
+  gender: Joi.string().valid("Male", "Female", "Other").required(),
+  specialization: Joi.string().trim().max(100).required(),
+  yearsOfExperience: Joi.number().integer().min(0).max(70).required(),
+  qualificationDegree: Joi.string().trim().max(255).required(),
+  phone: Joi.string().trim().max(20).required(),
+  email: Joi.string().trim().lowercase().email().max(150).required(),
+  consultationFee: Joi.number().min(0).precision(2).required(),
+  availableDays: Joi.array().items(Joi.string().valid(...DAYS)).unique().default([]), // ["Mon","Tue",...]
+  opdStartTime: optional(time), // "09:00"
+  opdEndTime: optional(time), // "14:00"
+  opdCabin: optional(Joi.string().trim().max(50)),
+  dutyStatus: optional(Joi.string().trim().max(30)),
+  registrationNumber: optional(Joi.string().trim().max(50)),
+};
+
+// The database stores days as text ("Mon,Tue,Wed") and the OPD timing as one "HH:mm-HH:mm" shift string.
+const toDb = ({ availableDays, opdStartTime, opdEndTime, ...rest }) => ({
+  ...rest,
+  availableDays: availableDays.length ? availableDays.join(",") : null,
+  shiftTime: opdStartTime && opdEndTime ? `${opdStartTime}-${opdEndTime}` : null,
+});
+const endAfterStart = (v, helpers) =>
+  (v.opdStartTime && v.opdEndTime && v.opdEndTime <= v.opdStartTime ? helpers.message("opdEndTime must be after opdStartTime.") : v);
+
+const profileSchema = Joi.object(profileFields).custom(endAfterStart);
+const registerSchema = Joi.object({
+  ...profileFields,
+  username: createAccountSchema.extract("username"),
+  password: createAccountSchema.extract("password"),
+}).custom(endAfterStart);
+
+// SuperAdmin only; their id comes from the token and is recorded as the creator.
+const register = asyncHandler(async (req, res) => {
+  const { username, password, ...profile } = req.body;
+  const data = await service.register(req.user.id, { username, password, ...toDb(profile) });
+  return success(res, { data, message: data?.Message || "Doctor registered.", status: 201 });
+});
+
+// The signed-in doctor's own profile; the user id comes from the token, never the body.
+const getOwn = asyncHandler(async (req, res) => {
+  const data = await service.getOwn(req.user.id);
+  return success(res, { data, message: data.Message || "OK" });
+});
+
+const updateOwn = asyncHandler(async (req, res) => {
+  const data = await service.updateOwn(req.user.id, toDb(req.body));
+  return success(res, { data, message: data?.Message || "Doctor profile updated." });
+});
+
+module.exports = { register, getOwn, updateOwn, schemas: { registerSchema, profileSchema, toDb } };
