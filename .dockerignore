@@ -1,0 +1,18 @@
+node_modules
+npm-debug.log
+.git
+.gitignore
+
+# Never bake secrets or local data into the image
+.env
+.env.*
+uploads
+
+# Not needed at runtime
+tests
+sql
+*.pdf
+*.postman_collection.json
+README.md
+Dockerfile
+docker-compose.yml
