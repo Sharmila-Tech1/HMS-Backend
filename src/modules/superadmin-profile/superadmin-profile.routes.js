@@ -10,4 +10,8 @@ router.post("/", validate(controller.schemas.createSchema), controller.create);
 router.get("/", controller.get);
 router.put("/", validate(controller.schemas.updateSchema), controller.update);
 
-module.exports = router;
+// /superadmin/search: one search over users, patients, doctors, pharmacists, appointments.
+const searchRouter = Router();
+searchRouter.get("/", requireTokenRole("SuperAdmin"), validate(controller.schemas.searchSchema, { source: "query" }), controller.search);
+
+module.exports = { router, searchRouter };
