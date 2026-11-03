@@ -9,7 +9,7 @@ const PROFILE_PARAMS = `@FirstName = :firstName, @LastName = :lastName, @Gender 
 
 const pick = (row, ...keys) => keys.map((k) => row?.[k]).find((v) => v !== undefined && v !== null);
 
-// sp_Doctor_GetAllDoctors takes no parameters (confirmed by `npm run check:db`); the route is SuperAdmin-only.
+// sp_Doctor_GetAllDoctors takes no parameters (confirmed by `npm run check:db`); Admin and SuperAdmin can list doctors.
 // Newest doctor first (highest DoctorId), before paging, so page 1 holds the latest registrations.
 // ponytail: sorted here; drop the sort once sp_Doctor_GetAllDoctors has ORDER BY id DESC.
 const doctorId = (row) => Number(pick(row, "DoctorId", "Id", "id"));

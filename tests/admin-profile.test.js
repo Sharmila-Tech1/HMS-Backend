@@ -30,21 +30,34 @@ describe("/api/v1/admin-profile", () => {
     expect(res.body.message).toBe("Admin profile already exists.");
   });
 
-  it("lists patients with id and username", async () => {
-    query.mockResolvedValue([{ StatusCode: 200, PatientId: "2", UserId: "8", Username: "eleanor" }]);
-    const res = await request(app).get("/api/v1/admin-profile/patients").set("Authorization", superAdminToken);
+  it("lists complete patient profiles for Admin and SuperAdmin", async () => {
+    query.mockResolvedValueOnce([{ StatusCode: 200, PatientId: "2", UserId: "8", Username: "eleanor" }])
+      .mockResolvedValueOnce([{ StatusCode: 200, PatientId: "2", UserId: "8", Username: "eleanor", Allergies: "Dust" }]);
+    const res = await request(app).get("/api/v1/admin-profile/patients").set("Authorization", adminToken);
     expect(res.status).toBe(200);
-    expect(res.body.data).toEqual([{ PatientId: "2", UserId: "8", Username: "eleanor" }]);
-    expect(query.mock.calls[0][1].replacements).toEqual({ adminUserId: 8, id: null });
+    expect(res.body.data).toHaveLength(1);
+    expect(res.body.data[0]).toMatchObject({ PatientId: "2", UserId: "8", Username: "eleanor", Allergies: "Dust" });
+    expect(query.mock.calls[0][1].replacements).toEqual({ adminUserId: 1, id: null });
+    expect(query.mock.calls[1][0]).toBe("EXEC dbo.sp_GetPatientProfile @UserId = :userId");
   });
 
-  it("GET /patients/2 looks up by id", async () => {
-    query.mockResolvedValue([{ StatusCode: 200, Username: "x" }]);
+  it("does not parse an irrelevant GET body before route authentication", async () => {
+    const res = await request(app).get("/api/v1/admin-profile/patients")
+      .set("Content-Type", "application/json")
+      .send("{");
+    expect(res.status).toBe(401);
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it("GET /patients/2 returns the complete profile by id", async () => {
+    query.mockResolvedValueOnce([{ StatusCode: 200, UserId: "1", Username: "x" }])
+      .mockResolvedValueOnce([{ StatusCode: 200, UserId: "1", Allergies: "Dust" }]);
     const res = await request(app).get("/api/v1/admin-profile/patients/2").set("Authorization", adminToken);
     expect(res.status).toBe(200);
-    expect(res.body.data).toEqual({ Username: "x" });
+    expect(res.body.data).toMatchObject({ UserId: "1", Username: "x", Allergies: "Dust" });
     expect(query.mock.calls[0][0]).toBe("EXEC dbo.sp_AdminViewPatientProfile @AdminUserId = :adminUserId, @PatientId = :id");
     expect(query.mock.calls[0][1].replacements).toEqual({ adminUserId: 1, id: 2 });
+    expect(query.mock.calls[1][0]).toBe("EXEC dbo.sp_GetPatientProfile @UserId = :userId");
   });
 
   it("GET /doctors/5 calls the parameterless SP, picks id 5 and formats times as HH:mm", async () => {
@@ -151,10 +164,12 @@ describe("/api/v1/superadmin/patients", () => {
     expect((await request(app).get("/api/v1/superadmin/patients/99").set("Authorization", superAdminToken)).status).toBe(404);
   });
 
-  it("is SuperAdmin only", async () => {
+  it("is open to Admin and SuperAdmin only", async () => {
     expect((await request(app).get("/api/v1/superadmin/patients")).status).toBe(401);
-    expect((await request(app).get("/api/v1/superadmin/patients").set("Authorization", adminToken)).status).toBe(403);
     expect((await request(app).get("/api/v1/superadmin/patients").set("Authorization", doctorToken)).status).toBe(403);
     expect(query).not.toHaveBeenCalled();
+    query.mockResolvedValue([]);
+    expect((await request(app).get("/api/v1/superadmin/patients").set("Authorization", adminToken)).status).toBe(200);
+    expect((await request(app).get("/api/v1/superadmin/patients/5").set("Authorization", adminToken)).status).toBe(404); // reached the lookup
   });
 });

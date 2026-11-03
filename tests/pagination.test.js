@@ -48,7 +48,7 @@ describe("paginated endpoints", () => {
     expect(res.status).toBe(200);
     expect(res.body.data.map((p) => p.PatientId)).toEqual(["20", "19", "18", "17", "16", "15", "14", "13", "12", "11"]);
     expect(res.body.data[0].RelativeName).toBe("R");
-    expect(res.body.meta).toEqual({ total: 30, page: 2, pageSize: 10, totalPages: 3 });
+    expect(res.body.meta).toEqual({ total: 30, page: 2, pageSize: 10, totalPages: 3, overallTotal: 30 });
     expect(query).toHaveBeenCalledTimes(11); // 1 list + 10 profiles, not 30
   });
 
@@ -105,7 +105,7 @@ describe("paginated endpoints", () => {
     const res = await request(app).get(`${url}?page=2&pageSize=2`).set("Authorization", token);
     expect(res.status).toBe(200);
     expect(res.body.data).toHaveLength(1);
-    expect(res.body.meta).toEqual({ total: 3, page: 2, pageSize: 2, totalPages: 2 });
+    expect(res.body.meta).toMatchObject({ total: 3, page: 2, pageSize: 2, totalPages: 2 });
 
     for (const bad of ["page=0", "pageSize=101", "page=abc"]) {
       const r = await request(app).get(`${url}?${bad}`).set("Authorization", token);

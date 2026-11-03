@@ -11,7 +11,10 @@ const app = express();
 
 app.use(helmet());
 app.use(cors({ origin: config.corsOrigin, credentials: true }));
-app.use(express.json({ limit: "2mb" }));
+app.use((req, res, next) => {
+  if (req.method === "GET" || req.method === "HEAD") return next();
+  return express.json({ limit: "2mb" })(req, res, next);
+});
 app.use(express.urlencoded({ extended: true }));
 app.use(morgan(config.env === "production" ? "combined" : "dev", { stream: { write: (msg) => logger.info(msg.trim()) } }));
 

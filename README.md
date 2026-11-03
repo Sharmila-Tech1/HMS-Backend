@@ -17,9 +17,7 @@ npm test                 # Jest tests (database mocked)
 Named SQL Server instance (e.g. `DESKTOP-09JSEFU\SQLEXPRESS01`): set `DB_HOST` to the machine's IP
 and `DB_INSTANCE=SQLEXPRESS01`. The SQL Server Browser service must be running on that machine.
 
-`sql/` is the local Docker database (run in order by the `db-init` service; every file is safe to re-run):
-`00_create_database.sql` → `01_schema.sql` (tables) → `02_procedures.sql` (every procedure the API calls) → `03_seed.sql` (demo logins).
-After pulling SQL changes that alter tables, reset the local DB once: `docker compose down -v && docker compose up --build`.
+`sql/admin_profile.sql` holds the admin procedures this backend owns (run once in SSMS; safe to re-run).
 `npm run hash-password -- "Secret123"` prints a bcrypt hash for inserting an account by hand.
 
 ## Responses
@@ -30,6 +28,7 @@ After pulling SQL changes that alter tables, reset the local DB once: `docker co
 ```
 Send `Authorization: Bearer <token>` on every route except logins, patient register, landing-page booking and `/health`.
 **Pagination:** every list endpoint (`/superadmin/users`, `/superadmin/patients`, `/admin-profile/patients`, `/admin-profile/doctors`, `/doctor-profiles`, `/superadmin/pharmacists`, `/superadmin/appointments`, `/patient-appointments`, `/patient-documents`) takes optional `?page=1&pageSize=10` (pageSize max 100, default 10) and returns `meta: { total, page, pageSize, totalPages }`. Without them the whole list is returned. Patient, doctor and pharmacist lists are newest first (highest id first). Filters combine with paging, e.g. `/superadmin/users?roleName=Doctor&page=2&pageSize=10`.
+**Search + filters (server-side, whole list, before paging)** on `/admin-profile/patients`, `/admin-profile/doctors`, `/superadmin/patients` and `/doctor-profiles`: `?search=raghu` (every word must appear in some column: name, phone with or without +91, MRN, dates, ids...; password/hash columns are never searched) and `?filter[BloodGroup]=B%2B&filter[Department]=Cardiology` (exact, case-insensitive match on a column; empty = All; unknown column -> 400 listing the real columns). **Encode values with `encodeURIComponent`** — a raw `+` (blood groups B+, O+) arrives as a space. `meta` is `{ total, page, pageSize, totalPages, overallTotal }`: `total` is after search/filters, `overallTotal` before (for the "56 total patients" badge). Search/filters/paging run in Node over the procedure's full list; when lists reach thousands of rows ask the DB team for `@Search/@PageNumber/@PageSize` and swap the body of `listPage()` in `utils/paginate.js`.
 `:key` in a URL is a **numeric id or a username** — `/admin-profile/patients/2` and `/admin-profile/patients/eleanor` both work (a username is matched in the procedure's list, so it needs the procedure to return a `Username` column).
 
 ## Endpoints (`/api/v1`)
@@ -54,11 +53,12 @@ Send `Authorization: Bearer <token>` on every route except logins, patient regis
 | PATCH | `/superadmin/users/:id/password` | SuperAdmin | sp_SuperAdmin_ResetPassword |
 | DELETE | `/superadmin/users/:id` | SuperAdmin | sp_SuperAdmin_DeleteUser |
 | POST | `/admin-profile` | Admin | sp_CreateAdminProfile |
-| GET | `/admin-profile/patients[/:key]` | Admin, SuperAdmin | sp_AdminViewPatientProfile |
-| GET | `/superadmin/patients` | SuperAdmin | All patients, complete profile: sp_AdminViewPatientProfile + sp_GetPatientProfile per patient |
-| GET | `/superadmin/patients/:key` | SuperAdmin | One patient, complete profile: sp_AdminViewPatientProfile + sp_GetPatientProfile (same fields the patient sees) |
+| GET | `/admin-profile/patients[/:key]` | Admin, SuperAdmin | Complete patient profile: sp_AdminViewPatientProfile + sp_GetPatientProfile for accounts (supports `search`, `filter[...]`, `page`, `pageSize`) |
+| PUT | `/admin-profile/patients/:key` | Admin, SuperAdmin | sp_UpdatePatientProfile, keyed by the patient's UserId. Body = the complete patient form (same as `PUT /patient-profile`). A guest patient with no login account -> 400 |
+| GET | `/superadmin/patients` | SuperAdmin, Admin | All patients, complete profile: sp_AdminViewPatientProfile + sp_GetPatientProfile per patient |
+| GET | `/superadmin/patients/:key` | SuperAdmin, Admin | One patient, complete profile: sp_AdminViewPatientProfile + sp_GetPatientProfile (same fields the patient sees) |
 | GET | `/admin-profile/doctors[/:key]` | Admin, SuperAdmin | sp_AdminViewDoctorAvailability |
-| GET | `/doctor-profiles` | SuperAdmin | sp_Doctor_GetAllDoctors |
+| GET | `/doctor-profiles` | Admin, SuperAdmin | sp_Doctor_GetAllDoctors |
 | GET / PUT / DELETE | `/doctor-profiles/:key` | SuperAdmin | sp_Doctor_GetProfile / UpdateProfile / DeleteProfile |
 | GET / PUT | `/doctor-profile` | Doctor | own profile: sp_GetDoctorProfileByUserId / sp_UpdateDoctorOwnProfile |
 | GET | `/doctor-availability/:doctorId` | any signed-in user | sp_GetDoctorAvailability |
@@ -98,7 +98,5 @@ src/
                  patient-appointments, patient-documents, superadmin-users, doctor-availability
   jobs/          autoHashPasswords (bcrypt-hashes plain-text users.password_hash values)
 scripts/check-db.js
-sql/            00_create_database, 01_schema, 02_procedures, 03_seed (local Docker DB)
+sql/admin_profile.sql
 ```
-# HospitalManagement-Backend
-Backend API for the Hospital Management System, handling patients, doctors, appointments, medical records, billing, authentication, and hospital operations.
