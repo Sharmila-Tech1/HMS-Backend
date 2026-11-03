@@ -28,6 +28,7 @@ router.use("/patient-profile", require("../modules/patient-profile/patient-profi
 router.use("/pharmacist-profile", pharmacist.selfRouter);
 router.use("/superadmin/pharmacists", pharmacist.superAdminRouter);
 router.use("/superadmin/appointments", require("../modules/superadmin-appointments/superadmin-appointments.routes"));
+router.use("/superadmin/search", require("../modules/superadmin-search/superadmin-search.routes")); // one search over users, patients, doctors, pharmacists, appointments
 
 // Patient's own appointments and documents
 router.use("/patient-appointments", require("../modules/patient-appointments/patient-appointments.routes"));
