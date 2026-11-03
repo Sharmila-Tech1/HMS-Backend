@@ -18,4 +18,12 @@ router.get("/:key", requireTokenRole("SuperAdmin"), validKey, controller.getOne)
 router.put("/:key", requireTokenRole("SuperAdmin"), validKey, validate(updateSchema), controller.update);
 router.delete("/:key", requireTokenRole("SuperAdmin"), validKey, controller.remove);
 
-module.exports = router;
+// /doctors: dropdown data for the SuperAdmin and Admin forms (patient registration, booking).
+//   GET /doctors/specializations            -> ["Cardiology", "Neurology", ...]
+//   GET /doctors?specialization=Cardiology  -> that speciality's doctors (no filter = all doctors)
+const lookupRouter = Router();
+lookupRouter.use(requireTokenRole("SuperAdmin", "Admin"));
+lookupRouter.get("/specializations", controller.specializations);
+lookupRouter.get("/", validate(controller.schemas.doctorsQuerySchema, { source: "query" }), controller.doctorsBySpecialization);
+
+module.exports = { router, lookupRouter };
