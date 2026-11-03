@@ -1,6 +1,6 @@
 const Joi = require("joi");
 const service = require("./pharmacist-profile.service");
-const { paginate } = require("../../utils/paginate");
+const { listPage } = require("../../utils/paginate");
 const { success } = require("../../utils/response");
 const { asyncHandler } = require("../../middleware/error.middleware");
 const { createAccountSchema } = require("../accounts/accounts.controller").schemas;
@@ -71,7 +71,7 @@ const updateOwn = asyncHandler(async (req, res) => {
 
 // SuperAdmin: :id = PharmacistId; LoggedInUserId is the SuperAdmin's token id.
 const list = asyncHandler(async (req, res) => {
-  const { data, meta } = paginate(await service.list(req.user.id), req.query);
+  const { data, meta } = listPage(await service.list(req.user.id), req.query);
   return success(res, { data, meta, message: `${meta.total} pharmacist(s) found.` });
 });
 

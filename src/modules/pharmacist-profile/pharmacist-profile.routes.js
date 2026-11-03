@@ -1,7 +1,7 @@
 const { Router } = require("express");
 const controller = require("./pharmacist-profile.controller");
 const { requireTokenRole } = require("../../middleware/auth.middleware");
-const { pageable } = require("../../utils/paginate");
+const { listable } = require("../../utils/paginate");
 const { validate } = require("../../middleware/validation.middleware");
 
 const { createSchema, registerSchema, superAdminUpdateSchema, ownUpdateSchema, idParamSchema } = controller.schemas;
@@ -20,7 +20,7 @@ selfRouter.put("/", validate(ownUpdateSchema), controller.updateOwn);
 // /superadmin/pharmacists: SuperAdmin only. :id = PharmacistId
 const superAdminRouter = Router();
 superAdminRouter.use(requireTokenRole("SuperAdmin"));
-superAdminRouter.get("/", pageable, controller.list);
+superAdminRouter.get("/", listable, controller.list); // ?search= covers all pharmacists, before paging
 superAdminRouter.put("/", validate(createSchema), controller.update); // body userId: name, phone, shift times
 superAdminRouter.get("/:id", byId, controller.getById);
 superAdminRouter.put("/:id", byId, validate(superAdminUpdateSchema), controller.updateById);

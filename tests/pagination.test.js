@@ -113,3 +113,18 @@ describe("paginated endpoints", () => {
     }
   });
 });
+
+describe("super admin lists search the whole list, not just the current page", () => {
+  afterEach(() => jest.restoreAllMocks());
+  it.each([
+    ["/api/v1/superadmin/users", (i) => ({ UserId: i, Username: `user${i}`, PhoneNumber: `90000${String(i).padStart(5, "0")}` })],
+    ["/api/v1/superadmin/pharmacists", (i) => ({ PharmacistId: i, FullName: `Pharma ${i}`, PhoneNumber: `90000${String(i).padStart(5, "0")}` })],
+    ["/api/v1/superadmin/appointments", (i) => ({ AppointmentId: i, PatientName: `Patient ${i}`, PatientPhone: `90000${String(i).padStart(5, "0")}` })],
+  ])("%s?search= finds a row that sits on page 3", async (url, make) => {
+    jest.spyOn(sequelize, "query").mockResolvedValue(rows(25, make));
+    const res = await request(app).get(`${url}?search=9000000023&page=1&pageSize=10`).set("Authorization", superAdmin);
+    expect(res.status).toBe(200);
+    expect(res.body.data).toHaveLength(1);
+    expect(res.body.meta).toMatchObject({ total: 1, totalPages: 1, overallTotal: 25 });
+  });
+});

@@ -1,7 +1,7 @@
 const Joi = require("joi");
 const service = require("./superadmin-appointments.service");
 const { success } = require("../../utils/response");
-const { paginate, PAGE_KEYS } = require("../../utils/paginate");
+const { listPage, LIST_KEYS } = require("../../utils/paginate");
 const { asyncHandler } = require("../../middleware/error.middleware");
 const patientAppointments = require("../patient-appointments/patient-appointments.controller");
 
@@ -18,7 +18,7 @@ const listQuerySchema = Joi.object({
   doctorId: id.default(null),
   patientId: id.default(null),
   status: status.default(null),
-  ...PAGE_KEYS,
+  ...LIST_KEYS, // ?search= covers all appointments (patient, doctor, phone...), before paging
 }).messages({ "date.min": "toDate can't be before fromDate." });
 const idParamSchema = Joi.object({ id: id.required() });
 const bookSchema = Joi.object({
@@ -33,7 +33,7 @@ const statusSchema = Joi.object({ status: status.required() });
 const reply = (res, data, fallback, status = 200) => success(res, { data, message: data?.Message || fallback, status });
 
 const list = asyncHandler(async (req, res) => {
-  const { data, meta } = paginate(await service.list(req.user.id, req.query), req.query);
+  const { data, meta } = listPage(await service.list(req.user.id, req.query), req.query);
   return success(res, { data, meta, message: `${meta.total} appointment(s) found.` });
 });
 
