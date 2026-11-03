@@ -24,7 +24,7 @@ services:
       retries: 20
       start_period: 20s
 
-  # One-shot job: runs sql/00..03 against the db, then exits. Safe to re-run.
+  # One-shot job: runs sql/00, 01, every file in sql/02_procedures/ (in name order), then 03 against the db, then exits. Safe to re-run.
   db-init:
     image: mcr.microsoft.com/mssql/server:2022-latest
     depends_on:
@@ -39,7 +39,8 @@ services:
     command:
       - |
         set -e
-        for f in /sql/00_create_database.sql /sql/01_schema.sql /sql/02_procedures.sql /sql/03_seed.sql; do
+        export LC_ALL=C   # glob in plain name order: 00_, 01_, 02_ ...
+        for f in /sql/00_create_database.sql /sql/01_schema.sql /sql/02_procedures/*.sql /sql/03_seed.sql; do
           echo ">>> running $$f"
           /opt/mssql-tools18/bin/sqlcmd -S db -U sa -P "$$MSSQL_SA_PASSWORD" -C -b -I -i "$$f"
         done

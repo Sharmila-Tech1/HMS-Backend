@@ -1,10 +1,12 @@
 const Joi = require("joi");
 const service = require("./admin-profile.service");
-const { paginate } = require("../../utils/paginate");
+const { listPage, isRefined } = require("../../utils/paginate");
 const { success } = require("../../utils/response");
-const { asyncHandler } = require("../../middleware/error.middleware");
+const { asyncHandler, ApiError } = require("../../middleware/error.middleware");
 const { byIdOrUsername } = require("../../utils/lookup");
 const patientProfile = require("../patient-profile/patient-profile.service");
+// Staff edit a patient with the same form/rules the patient has on PUT /patient-profile.
+const { profileSchema: updatePatientSchema } = require("../patient-profile/patient-profile.controller").schemas;
 
 // Lengths mirror the admin_profiles columns. Null designation/department -> the SP's defaults.
 const optional = (schema) => schema.allow(null).default(null);
@@ -24,12 +26,13 @@ const create = asyncHandler(async (req, res) => {
   return success(res, { data, message: data.Message, status: 201 });
 });
 
-const listOf = (kind) => asyncHandler(async (req, res) => success(res, paginate(await service.list(kind, req.user.id), req.query)));
+// ?search= / ?filter[Column]= / ?page= / ?pageSize= (see utils/paginate.js); applied to the whole list, before paging.
+const listOf = (kind) => asyncHandler(async (req, res) => success(res, listPage(await service.list(kind, req.user.id), req.query)));
 
 const getOneOf = (kind) =>
   asyncHandler(async (req, res) => success(res, { data: await service.getOne(kind, req.user.id, byIdOrUsername(req.params.key)) }));
 
-// SuperAdmin: patients with the COMPLETE profile, the same fields the patient sees on GET /patient-profile
+// Admin and SuperAdmin: patients with the COMPLETE profile, the same fields the patient sees on GET /patient-profile
 // (relative details, allergies, height, weight, MRN...). The admin view finds the patients and gives us their UserIds.
 // Guest patients from landing-page booking have no UserId (no login), so they keep only the admin view's fields;
 // so does a patient whose profile row is missing (404), instead of failing the whole list.
@@ -39,11 +42,14 @@ const withFullProfile = async (row) => {
   return { ...row, ...full };
 };
 
-// ponytail: one sp_GetPatientProfile call per patient ON THE PAGE (cut first, so pageSize caps the extra calls).
-// Without ?page/pageSize every patient is loaded; once the DB team returns every column from sp_AdminViewPatientProfile,
-// delete withFullProfile.
+// ponytail: one sp_GetPatientProfile call per patient. Without search/filters only the patients ON THE PAGE are enriched (cut first,
+// so pageSize caps the extra calls). With search/filters every patient is enriched first, so the search sees every field
+// (relative name, allergies, address...); that is one call per patient in the hospital, so keep an eye on it as the list grows.
+// Once the DB team returns every column from sp_AdminViewPatientProfile, delete withFullProfile.
 const listPatientsFull = asyncHandler(async (req, res) => {
-  const { data, meta } = paginate(await service.list("patient", req.user.id), req.query);
+  const rows = await service.list("patient", req.user.id);
+  if (isRefined(req.query)) return success(res, listPage(await Promise.all(rows.map(withFullProfile)), req.query));
+  const { data, meta } = listPage(rows, req.query);
   return success(res, { data: await Promise.all(data.map(withFullProfile)), meta });
 });
 
@@ -52,4 +58,16 @@ const getPatientFull = asyncHandler(async (req, res) => {
   return success(res, { data: await withFullProfile(row) });
 });
 
-module.exports = { create, listOf, getOneOf, getPatientFull, listPatientsFull, schemas: { createSchema } };
+// Admin / SuperAdmin edit a patient's profile. sp_UpdatePatientProfile is keyed by the PATIENT's UserId (it has no caller parameter),
+// so the id in the URL is resolved to that UserId first. Send the complete form (same fields as PUT /patient-profile).
+// ponytail: the procedure doesn't record who made the edit; ask the DB team for an @UpdatedByUserId if you need that audit trail.
+const updatePatient = asyncHandler(async (req, res) => {
+  const row = await service.getOne("patient", req.user.id, byIdOrUsername(req.params.key));
+  if (!row.UserId) {
+    throw new ApiError(400, "This patient has no login account (booked as a guest from the landing page), so the profile can't be edited here.");
+  }
+  const data = await patientProfile.update(row.UserId, req.body);
+  return success(res, { data, message: data?.Message || "Patient profile updated." });
+});
+
+module.exports = { create, listOf, getOneOf, getPatientFull, listPatientsFull, updatePatient, schemas: { createSchema, updatePatientSchema } };

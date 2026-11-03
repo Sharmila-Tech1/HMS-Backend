@@ -50,8 +50,16 @@ describe("/api/v1/doctor-profiles", () => {
     expect(res.body.message).toBe("Only SuperAdmin can view doctors.");
   });
 
-  it("rejects Admin tokens before calling the database", async () => {
+  it("allows Admins to list doctors", async () => {
+    query.mockResolvedValue([{ DoctorId: "7", UserId: "29" }]);
     const res = await request(app).get("/api/v1/doctor-profiles").set("Authorization", adminToken);
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual([{ DoctorId: "7", UserId: "29" }]);
+    expect(query.mock.calls[0][0]).toBe("EXEC dbo.sp_Doctor_GetAllDoctors");
+  });
+
+  it("keeps individual doctor profiles SuperAdmin-only", async () => {
+    const res = await request(app).get("/api/v1/doctor-profiles/7").set("Authorization", adminToken);
     expect(res.status).toBe(403);
     expect(query).not.toHaveBeenCalled();
   });
