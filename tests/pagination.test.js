@@ -34,7 +34,7 @@ describe("paginated endpoints", () => {
     const res = await request(app).get("/api/v1/superadmin/users?roleName=Doctor&page=3&pageSize=20").set("Authorization", superAdmin);
     expect(res.status).toBe(200);
     expect(res.body.data.map((u) => u.UserId)).toEqual(["41", "42", "43", "44", "45"]);
-    expect(res.body.meta).toEqual({ total: 45, page: 3, pageSize: 20, totalPages: 3 });
+    expect(res.body.meta).toEqual({ total: 45, page: 3, pageSize: 20, totalPages: 3, overallTotal: 45 });
     expect(res.body.message).toBe("45 user(s) found.");
     expect(query.mock.calls[0][1].replacements).not.toHaveProperty("page");
   });

@@ -39,6 +39,17 @@ describe("/api/v1/superadmin/users", () => {
     expect((await api("get", "?roleName=Nurse")).status).toBe(422);
   });
 
+  it("searches name / phone / email / username across ALL users, not just the current page", async () => {
+    const users = Array.from({ length: 25 }, (_, i) => ({ UserId: i + 1, Username: `user${i + 1}`, FullName: `Person ${i + 1}`, Email: `p${i + 1}@x.com`, PhoneNumber: `90000000${String(i + 1).padStart(2, "0")}` }));
+    users[22] = { UserId: 23, Username: "ravi.k", FullName: "Ravi Kumar", Email: "ravi@care.com", PhoneNumber: "98765 43210" };
+    query.mockResolvedValue(users);
+    for (const q of ["ravi kumar", "9876543210", "RAVI@CARE.COM", "ravi.k"]) {
+      const res = await api("get", `?search=${encodeURIComponent(q)}&page=1&pageSize=10`);
+      expect(res.body.data.map((u) => u.UserId)).toEqual([23]); // row 23 lives on page 3 without search
+      expect(res.body.meta).toMatchObject({ total: 1, page: 1, totalPages: 1, overallTotal: 25 });
+    }
+  });
+
   it("gets one user, 404 when the procedure returns nothing", async () => {
     expect((await api("get", "/8")).body.data).toEqual({ UserId: 8, Message: "Done." });
     expect(query.mock.calls[0][0]).toContain("EXEC dbo.sp_SuperAdmin_GetUserById");
