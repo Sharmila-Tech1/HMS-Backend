@@ -89,6 +89,44 @@
           ]
         },
         {
+          "name": "Login (any role, no role picker)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"usernameOrEmail\": \"admin1\",\n  \"password\": \"Admin@123\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const t = pm.response.json().data?.token;",
+                  "if (t) pm.collectionVariables.set('adminToken', t);"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Admin login",
           "request": {
             "method": "POST",

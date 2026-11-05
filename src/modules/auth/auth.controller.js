@@ -17,4 +17,9 @@ const superAdminLogin = asyncHandler(async (req, res) =>
 const adminLogin = asyncHandler(async (req, res) =>
   respond(res, await service.loginAsAdmin(req.body.usernameOrEmail, req.body.password)));
 
-module.exports = { superAdminLogin, adminLogin, schemas: { loginSchema } };
+// POST /auth/login: no role selection. data.RoleName ("SuperAdmin", "Admin", "Doctor", "Pharmacist", "Patient")
+// tells the frontend which module to open; the token carries the same role, so each module's APIs still check it.
+const login = asyncHandler(async (req, res) =>
+  respond(res, await service.loginAnyRole(req.body.usernameOrEmail, req.body.password)));
+
+module.exports = { login, superAdminLogin, adminLogin, schemas: { loginSchema } };
