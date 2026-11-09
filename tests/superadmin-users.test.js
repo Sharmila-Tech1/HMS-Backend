@@ -31,12 +31,29 @@ describe("/api/v1/superadmin/users", () => {
   it("lists users with optional role/active filters", async () => {
     query.mockResolvedValue([{ StatusCode: 200, UserId: 8, Username: "eleanor" }]);
     const all = await api("get", "");
-    expect(all.body.data).toEqual([{ UserId: 8, Username: "eleanor" }]);
-    expect(query.mock.calls[0][1].replacements).toEqual({ loggedInUserId: 1, roleName: null, isActive: null });
+    expect(all.body.data).toEqual([{ UserId: 8, Username: "eleanor", FullName: null, Phone: null }]);
+    const getUsers = () => query.mock.calls.filter(([sql]) => sql.includes("sp_SuperAdmin_GetUsers")).map(([, o]) => o.replacements);
+    expect(getUsers()[0]).toEqual({ loggedInUserId: 1, roleName: null, isActive: null });
 
     await api("get", "?roleName=Doctor&isActive=false");
-    expect(query.mock.calls[1][1].replacements).toEqual({ loggedInUserId: 1, roleName: "Doctor", isActive: false });
+    expect(getUsers()[1]).toEqual({ loggedInUserId: 1, roleName: "Doctor", isActive: false });
     expect((await api("get", "?roleName=Nurse")).status).toBe(422);
+  });
+
+  it("searches name / phone / email / username across ALL users, not just the current page", async () => {
+    // The users SP has no name/phone; they come from the patient / doctor / pharmacist profiles by UserId.
+    const users = Array.from({ length: 25 }, (_, i) => ({ UserId: i + 1, Username: `user${i + 1}`, Email: `p${i + 1}@x.com`, RoleName: "Patient" }));
+    users[22] = { UserId: 23, Username: "ravi.k", Email: "ravi@care.com", RoleName: "Doctor" };
+    const doctors = [{ DoctorId: 5, UserId: 23, DoctorName: "Ravi Kumar", Phone: "98765 43210" }];
+    const patients = users.slice(0, 22).map((u) => ({ PatientId: u.UserId, UserId: u.UserId, FullName: `Person ${u.UserId}`, Phone: `90000000${u.UserId}` }));
+    query.mockImplementation(async (sql) => (sql.includes("GetUsers") ? users : sql.includes("GetAllDoctors") ? doctors : sql.includes("PatientProfile") ? patients : []));
+    const first = await api("get", "?page=1&pageSize=10");
+    expect(first.body.data[0]).toMatchObject({ UserId: 1, FullName: "Person 1", Phone: "900000001" });
+    for (const q of ["ravi kumar", "9876543210", "RAVI@CARE.COM", "ravi.k"]) {
+      const res = await api("get", `?search=${encodeURIComponent(q)}&page=1&pageSize=10`);
+      expect(res.body.data.map((u) => u.UserId)).toEqual([23]); // row 23 lives on page 3 without search
+      expect(res.body.meta).toMatchObject({ total: 1, page: 1, totalPages: 1, overallTotal: 25 });
+    }
   });
 
   it("gets one user, 404 when the procedure returns nothing", async () => {

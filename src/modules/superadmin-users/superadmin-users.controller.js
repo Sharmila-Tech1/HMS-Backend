@@ -2,13 +2,14 @@ const Joi = require("joi");
 const service = require("./superadmin-users.service");
 const { success } = require("../../utils/response");
 const { asyncHandler, ApiError } = require("../../middleware/error.middleware");
-const { PAGE_KEYS, paginate } = require("../../utils/paginate");
+const { LIST_KEYS, listPage } = require("../../utils/paginate");
 
 // Rules mirror account registration (accounts.controller.js).
+// ?search= matches name / phone / email / username (any column) across ALL users, before paging (see utils/paginate.js).
 const listQuerySchema = Joi.object({
   roleName: Joi.string().valid("SuperAdmin", "Admin", "Doctor", "Pharmacist", "Patient").default(null),
   isActive: Joi.boolean().default(null), // ?isActive=true / false
-  ...PAGE_KEYS,
+  ...LIST_KEYS,
 });
 const idParamSchema = Joi.object({ id: Joi.number().integer().positive().required() });
 const updateSchema = Joi.object({
@@ -27,7 +28,7 @@ const notSelf = (req) => {
 const reply = (res, data, fallback) => success(res, { data, message: data?.Message || fallback });
 
 const list = asyncHandler(async (req, res) => {
-  const { data, meta } = paginate(await service.list(req.user.id, req.query), req.query);
+  const { data, meta } = listPage(await service.list(req.user.id, req.query), req.query);
   return success(res, { data, meta, message: `${meta.total} user(s) found.` });
 });
 
