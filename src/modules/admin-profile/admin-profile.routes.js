@@ -20,6 +20,8 @@ const router = Router();
 
 // sp_CreateAdminProfile only accepts Admin accounts; the view SPs also accept SuperAdmin.
 router.post("/", requireTokenRole("Admin"), validate(controller.schemas.createSchema), controller.create);
+router.get("/", requireTokenRole("Admin"), controller.get);
+router.put("/", requireTokenRole("Admin"), validate(controller.schemas.createSchema), controller.update); // same fields as create
 
 // :key = numeric id or username
 router.get("/patients", adminOrSuper, listableTenPerPage, controller.listPatientsFull);

@@ -21,7 +21,9 @@ router.use("/superadmin/users", require("../modules/superadmin-users/superadmin-
 const adminProfile = require("../modules/admin-profile/admin-profile.routes");
 router.use("/admin-profile", adminProfile.router);
 router.use("/superadmin/patients", adminProfile.superAdminPatientsRouter);
-router.use("/doctor-profiles", require("../modules/doctor-profiles/doctor-profile.routes"));
+const doctorProfiles = require("../modules/doctor-profiles/doctor-profile.routes");
+router.use("/doctor-profiles", doctorProfiles.router);
+router.use("/doctors", doctorProfiles.lookupRouter);
 router.use("/doctor-profile", doctorRegistration.selfRouter);
 router.use("/doctor-availability", require("../modules/doctor-availability/doctor-availability.routes"));
 router.use("/patient-profile", require("../modules/patient-profile/patient-profile.routes"));

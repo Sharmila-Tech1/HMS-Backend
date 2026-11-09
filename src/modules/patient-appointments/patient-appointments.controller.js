@@ -16,7 +16,7 @@ const bookSchema = Joi.object({
 // Same field rules as patient registration + the normal booking fields. Email is required: it's how the visitor is identified.
 const { profileSchema } = require("../patient-profile/patient-profile.controller").schemas;
 const landingBookSchema = bookSchema.keys({
-  fullName: profileSchema.extract("fullName"),
+  fullName: Joi.string().trim().max(150).required(), // landing-page SP takes one @FullName
   email: Joi.string().trim().lowercase().email().max(150).required(),
   phone: profileSchema.extract("phone"),
   dateOfBirth: profileSchema.extract("dateOfBirth"),

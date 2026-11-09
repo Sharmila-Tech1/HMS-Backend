@@ -64,3 +64,58 @@ describe("/api/v1/doctor-profiles", () => {
     expect(query).not.toHaveBeenCalled();
   });
 });
+
+describe("/api/v1/doctors (form dropdowns: speciality -> attending doctor)", () => {
+  let query;
+  beforeEach(() => { query = jest.spyOn(sequelize, "query"); });
+  afterEach(() => jest.restoreAllMocks());
+
+  const doctors = [
+    { StatusCode: 200, DoctorId: "3", FirstName: "Ravi", Specialization: "Cardiology" },
+    { StatusCode: 200, DoctorId: "9", FirstName: "Sita", Specialization: "neurology " },
+    { StatusCode: 200, DoctorId: "5", FirstName: "Asha", Specialization: "Cardiology" },
+    { StatusCode: 200, DoctorId: "7", FirstName: "Kiran", Specialization: "Neurology" },
+    { StatusCode: 200, DoctorId: "8", FirstName: "Nobody", Specialization: null },
+  ];
+
+  it("GET /doctors/specializations: unique (case/space-insensitive), A to Z, from sp_Doctor_GetAllDoctors", async () => {
+    query.mockResolvedValue(doctors);
+    const res = await request(app).get("/api/v1/doctors/specializations").set("Authorization", adminToken);
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual(["Cardiology", "neurology"]);
+    expect(query.mock.calls[0][0]).toBe("EXEC dbo.sp_Doctor_GetAllDoctors");
+  });
+
+  it("GET /doctors?specialization=: only that speciality's doctors, newest first, any case", async () => {
+    query.mockResolvedValue(doctors);
+    const res = await request(app).get("/api/v1/doctors?specialization=NEUROLOGY").set("Authorization", superAdminToken);
+    expect(res.status).toBe(200);
+    expect(res.body.data.map((d) => d.DoctorId)).toEqual(["9", "7"]);
+    expect(res.body.meta.total).toBe(2);
+  });
+
+  it("no filter = all doctors; unknown speciality = empty list; pages like other lists", async () => {
+    query.mockResolvedValue(doctors);
+    expect((await request(app).get("/api/v1/doctors").set("Authorization", adminToken)).body.meta.total).toBe(5);
+    const none = await request(app).get("/api/v1/doctors?specialization=Dermatology").set("Authorization", adminToken);
+    expect(none.status).toBe(200);
+    expect(none.body.data).toEqual([]);
+    const page = await request(app).get("/api/v1/doctors?specialization=Cardiology&page=2&pageSize=1").set("Authorization", adminToken);
+    expect(page.body.data.map((d) => d.DoctorId)).toEqual(["3"]);
+  });
+
+  it("says so if the procedure returns no Specialization column, instead of an empty dropdown", async () => {
+    query.mockResolvedValue([{ StatusCode: 200, DoctorId: "3" }]);
+    const res = await request(app).get("/api/v1/doctors/specializations").set("Authorization", adminToken);
+    expect(res.status).toBe(500);
+    expect(res.body.message).toMatch(/no Specialization column/);
+  });
+
+  it("SuperAdmin and Admin only", async () => {
+    const doctor = `Bearer ${signToken({ sub: 3, roleName: "Doctor" })}`;
+    expect((await request(app).get("/api/v1/doctors/specializations")).status).toBe(401);
+    expect((await request(app).get("/api/v1/doctors/specializations").set("Authorization", doctor)).status).toBe(403);
+    expect((await request(app).get(`/api/v1/doctors?specialization=${"x".repeat(101)}`).set("Authorization", adminToken)).status).toBe(422);
+    expect(query).not.toHaveBeenCalled();
+  });
+});

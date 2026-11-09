@@ -10,20 +10,13 @@ const PROFILE_PARAMS = `@FirstName = :firstName, @LastName = :lastName, @DateOfB
 
 const first = async (promise) => (await promise)[0];
 
-// The API takes one fullName; the procedures still store @FirstName / @LastName.
-// ponytail: first word = first name, the rest = last name ("Sai Ram Kumar" -> "Sai" / "Ram Kumar").
-function splitName({ fullName, ...rest }) {
-  const [firstName, ...others] = fullName.trim().split(/\s+/);
-  return { ...rest, firstName, lastName: others.join(" ") || null };
-}
-
 async function get(userId) {
   const row = await first(runSp("EXEC dbo.sp_GetPatientProfile @UserId = :userId", { userId }));
   return row && { ...row, FullName: [row.FirstName, row.LastName].filter(Boolean).join(" ") };
 }
 
 function update(userId, profile) {
-  return first(runSp(`EXEC dbo.sp_UpdatePatientProfile @UserId = :userId, ${PROFILE_PARAMS}`, { ...splitName(profile), userId }));
+  return first(runSp(`EXEC dbo.sp_UpdatePatientProfile @UserId = :userId, ${PROFILE_PARAMS}`, { ...profile, userId }));
 }
 
-module.exports = { get, update, splitName, PROFILE_PARAMS };
+module.exports = { get, update, PROFILE_PARAMS };

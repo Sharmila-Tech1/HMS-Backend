@@ -1,6 +1,6 @@
 const Joi = require("joi");
 const service = require("./doctor-profile.service");
-const { listPage } = require("../../utils/paginate");
+const { listPage, paginate, PAGE_KEYS } = require("../../utils/paginate");
 const { success } = require("../../utils/response");
 const { asyncHandler } = require("../../middleware/error.middleware");
 const { byIdOrUsername } = require("../../utils/lookup");
@@ -23,4 +23,20 @@ const remove = asyncHandler(async (req, res) => {
   return success(res, { data, message: data.Message });
 });
 
-module.exports = { list, getOne, update, remove, schemas: { profileSchema, updateSchema: profileSchema } };
+// Form dropdowns: Department / Speciality, then Attending Doctor for the chosen speciality.
+const doctorsQuerySchema = Joi.object({ specialization: Joi.string().trim().max(100), ...PAGE_KEYS });
+
+const specializations = asyncHandler(async (req, res) => {
+  const data = await service.specializations();
+  return success(res, { data, message: `${data.length} specialization(s) found.` });
+});
+
+const doctorsBySpecialization = asyncHandler(async (req, res) => {
+  const { data, meta } = paginate(await service.bySpecialization(req.query.specialization), req.query);
+  return success(res, { data, meta, message: `${meta.total} doctor(s) found.` });
+});
+
+module.exports = {
+  list, getOne, update, remove, specializations, doctorsBySpecialization,
+  schemas: { profileSchema, updateSchema: profileSchema, doctorsQuerySchema },
+};

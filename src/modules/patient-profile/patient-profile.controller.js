@@ -7,7 +7,8 @@ const { asyncHandler } = require("../../middleware/error.middleware");
 const optional = (schema) => schema.allow(null).default(null);
 
 const profileSchema = Joi.object({
-  fullName: Joi.string().trim().max(150).required(), // split into first/last name for the database
+  firstName: Joi.string().trim().max(100).required(),
+  lastName: Joi.string().trim().max(100).allow(null).empty("").default(null),
   phone: Joi.string().trim().max(20).required(),
   email: optional(Joi.string().trim().lowercase().email().max(150)),
   gender: Joi.string().valid("Male", "Female", "Other").required(),

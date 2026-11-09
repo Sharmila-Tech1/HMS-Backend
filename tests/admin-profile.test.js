@@ -22,6 +22,34 @@ describe("/api/v1/admin-profile", () => {
     expect(query.mock.calls[0][1].replacements).toMatchObject({ userId: 1, designation: null, department: null });
   });
 
+  it("GET /admin-profile returns the signed-in Admin's own profile (user id from the token)", async () => {
+    query.mockResolvedValue([{ StatusCode: 200, UserId: "1", FirstName: "Asha", Department: "OPD" }]);
+    const res = await request(app).get("/api/v1/admin-profile").set("Authorization", adminToken);
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({ UserId: "1", FirstName: "Asha", Department: "OPD" });
+    expect(query.mock.calls[0][0]).toMatch(/^EXEC dbo\.sp_GetAdminProfile @UserId = :userId$/);
+    expect(query.mock.calls[0][1].replacements).toEqual({ userId: 1 });
+  });
+
+  it("GET /admin-profile is 404 when the procedure returns nothing, and Admin-only", async () => {
+    query.mockResolvedValue([]);
+    expect((await request(app).get("/api/v1/admin-profile").set("Authorization", adminToken)).status).toBe(404);
+    expect((await request(app).get("/api/v1/admin-profile").set("Authorization", superAdminToken)).status).toBe(403);
+  });
+
+  it("PUT /admin-profile sends every sp_UpdateAdminProfile parameter, user id from the token", async () => {
+    query.mockResolvedValue([{ StatusCode: 200, Message: "Admin profile updated successfully." }]);
+    const res = await request(app).put("/api/v1/admin-profile").set("Authorization", adminToken)
+      .send({ firstName: "Asha", lastName: "Rao", phone: "9876543210", email: "Asha@X.com", designation: "Manager", department: "OPD", userId: 99 });
+    expect(res.status).toBe(200);
+    expect(res.body.message).toBe("Admin profile updated successfully.");
+    const [sql, { replacements }] = query.mock.calls[0];
+    expect([...sql.matchAll(/@(\w+)\s*=/g)].map((m) => m[1]).sort())
+      .toEqual(["Department", "Designation", "Email", "FirstName", "LastName", "Phone", "UserId"]);
+    expect(replacements).toEqual({ userId: 1, firstName: "Asha", lastName: "Rao", phone: "9876543210", email: "asha@x.com", designation: "Manager", department: "OPD" });
+    expect((await request(app).put("/api/v1/admin-profile").set("Authorization", adminToken).send({ lastName: "Rao" })).status).toBe(422);
+  });
+
   it("returns the SP's 409 when the profile already exists", async () => {
     query.mockResolvedValue([{ StatusCode: 409, Message: "Admin profile already exists." }]);
     const res = await request(app).post("/api/v1/admin-profile").set("Authorization", adminToken)

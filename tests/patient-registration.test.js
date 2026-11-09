@@ -11,14 +11,14 @@ const patient = `Bearer ${signToken({ sub: 50, roleName: "Patient" })}`;
 // Exactly what the registration form collects.
 const form = {
   username: "daniel", password: "Daniel@123", email: "Daniel@Gmail.com",
-  fullName: "Daniel Kumar", gender: "Male", dateOfBirth: "1990-01-01", phone: "8989898989",
+  firstName: "Daniel", lastName: "Kumar", gender: "Male", dateOfBirth: "1990-01-01", phone: "8989898989",
   address: "#142, 12th Main, Indiranagar, Bengaluru 560038", bloodGroup: null, allergies: null,
   relativeName: "Rajesh", relativeRelationship: "Friend / Caregiver", relativePhone: "9898989898",
   department: "Neurology & Neurosurgery", doctorId: 4, admissionType: "Outpatient (OPD)", chiefComplaint: "Headache",
 };
 
 // Every parameter of sp_RegisterPatient, as the DB team defined it.
-const SP_PARAMS = ["Username", "Email", "PasswordHash", "FirstName", "LastName", "Gender", "DateOfBirth", "Phone", "Address",
+const SP_PARAMS = ["CreatedByUserId", "Username", "Email", "PasswordHash", "FirstName", "LastName", "Gender", "DateOfBirth", "Phone", "Address",
   "BloodGroup", "Allergies", "Height", "Weight", "PatientMRN", "RelativeName", "RelativeRelationship", "RelativePhone"];
 
 describe("patient registration (sp_RegisterPatient)", () => {
@@ -31,10 +31,10 @@ describe("patient registration (sp_RegisterPatient)", () => {
   afterEach(() => jest.restoreAllMocks());
 
   it.each([
-    ["self-signup (no token)", undefined],
-    ["SuperAdmin (with token)", superAdmin],
-    ["Admin (with token)", admin],
-  ])("%s registers account + profile with one procedure call", async (_, token) => {
+    ["self-signup (no token)", undefined, null],
+    ["SuperAdmin (with token)", superAdmin, 1],
+    ["Admin (with token)", admin, 2],
+  ])("%s registers account + profile with one procedure call", async (_, token, createdByUserId) => {
     const req = request(app).post("/api/v1/patient-auth/register");
     const res = await (token ? req.set("Authorization", token) : req).send(form);
 
@@ -50,6 +50,7 @@ describe("patient registration (sp_RegisterPatient)", () => {
       username: "daniel", email: "daniel@gmail.com", firstName: "Daniel", lastName: "Kumar",
       relativeName: "Rajesh", relativeRelationship: "Friend / Caregiver", relativePhone: "9898989898",
     });
+    expect(replacements.createdByUserId).toBe(createdByUserId); // who registered: staff user id, or null for self-signup
     expect(replacements.patientMrn).toMatch(/^PAT[0-9A-Z]{8}$/);
     expect(replacements).not.toHaveProperty("password");
     expect(await comparePassword("Daniel@123", replacements.passwordHash)).toBe(true);

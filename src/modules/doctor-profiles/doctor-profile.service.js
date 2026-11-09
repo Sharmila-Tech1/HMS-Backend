@@ -57,4 +57,37 @@ async function remove(loggedInUserId, lookup) {
   return row;
 }
 
-module.exports = { list, getOne, update, remove, pick, PROFILE_PARAMS };
+// Dropdowns for the registration / booking forms, built from sp_Doctor_GetAllDoctors (no extra procedure).
+// ponytail: reads the whole doctor list per call; fine for a hospital's doctor count. Ask the DB team for
+// sp_GetSpecializations / sp_GetDoctorsBySpecialization if this ever gets slow.
+const SPECIALIZATION_KEYS = ["Specialization", "specialization", "Speciality", "speciality"];
+const specializationOf = (row) => String(pick(row, ...SPECIALIZATION_KEYS) ?? "").trim();
+
+async function doctorsWithSpecialization() {
+  const doctors = await list();
+  // If the procedure doesn't return the column, say so instead of quietly showing an empty dropdown.
+  if (doctors.length && doctors.every((d) => pick(d, ...SPECIALIZATION_KEYS) === undefined)) {
+    throw new ApiError(500, "sp_Doctor_GetAllDoctors returns no Specialization column; ask the DB team to add it.");
+  }
+  return doctors;
+}
+
+// Unique specializations, case-insensitive ("cardiology" and "Cardiology " count once), A to Z.
+async function specializations() {
+  const unique = new Map();
+  for (const d of await doctorsWithSpecialization()) {
+    const name = specializationOf(d);
+    if (name && !unique.has(name.toLowerCase())) unique.set(name.toLowerCase(), name);
+  }
+  return [...unique.values()].sort((a, b) => a.localeCompare(b));
+}
+
+// Doctors of one specialization (case-insensitive), newest first like the main list. No filter = every doctor.
+async function bySpecialization(specialization) {
+  const doctors = await doctorsWithSpecialization();
+  if (!specialization) return doctors;
+  const wanted = specialization.trim().toLowerCase();
+  return doctors.filter((d) => specializationOf(d).toLowerCase() === wanted);
+}
+
+module.exports = { specializations, bySpecialization, list, getOne, update, remove, pick, PROFILE_PARAMS };

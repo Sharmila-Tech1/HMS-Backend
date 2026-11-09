@@ -178,7 +178,7 @@ describe("server-side search, filters and paging", () => {
 
   describe("PUT /admin-profile/patients/:key (staff edit a patient)", () => {
     const form = {
-      fullName: "Raghu Ram Kumar", phone: "9876500003", email: "RAGHU@gmail.com", gender: "Male", dateOfBirth: "1990-01-05",
+      firstName: "Raghu", lastName: "Ram Kumar", phone: "9876500003", email: "RAGHU@gmail.com", gender: "Male", dateOfBirth: "1990-01-05",
       bloodGroup: "O+", address: "12 MG Road, Hyderabad", height: 172, weight: 70, allergies: null,
       relativeName: "Sita", relativeRelationship: "Spouse", relativePhone: "9876511111",
     };
@@ -215,10 +215,10 @@ describe("server-side search, filters and paging", () => {
     });
 
     it("validates the form before touching the database", async () => {
-      const { fullName, gender, ...rest } = form;
+      const { firstName, gender, ...rest } = form;
       const res = await put("3", { ...rest, bloodGroup: "Z+" });
       expect(res.status).toBe(422);
-      expect(res.body.errors.map((e) => e.field).sort()).toEqual(["bloodGroup", "fullName", "gender"]);
+      expect(res.body.errors.map((e) => e.field).sort()).toEqual(["bloodGroup", "firstName", "gender"]);
       expect((await put("ab", form)).status).toBe(422); // bad :key
       expect(query).not.toHaveBeenCalled();
     });
@@ -236,7 +236,7 @@ describe("server-side search, filters and paging", () => {
   it("Admin can still register a patient (POST /patient-auth/register accepts an Admin token)", async () => {
     query.mockResolvedValue([{ StatusCode: 201, UserId: "60", PatientId: "30", Message: "Patient registered successfully." }]);
     const res = await request(app).post("/api/v1/patient-auth/register").set("Authorization", admin).send({
-      username: "newpat", password: "Newpat@123", email: "n@x.com", fullName: "New Pat", gender: "Male", dateOfBirth: "2000-01-01",
+      username: "newpat", password: "Newpat@123", email: "n@x.com", firstName: "New", lastName: "Pat", gender: "Male", dateOfBirth: "2000-01-01",
       phone: "9999999999", address: "Somewhere 1", relativeName: "A", relativeRelationship: "Friend", relativePhone: "8888888888",
     });
     expect(res.status).toBe(201);
