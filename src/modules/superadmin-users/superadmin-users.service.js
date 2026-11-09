@@ -7,11 +7,34 @@ const { ApiError } = require("../../middleware/error.middleware");
 const first = async (promise) => (await promise)[0];
 
 // @RoleName / @IsActive are optional filters: null = all.
-function list(loggedInUserId, { roleName, isActive }) {
-  return runSp(
-    "EXEC dbo.sp_SuperAdmin_GetUsers @LoggedInUserId = :loggedInUserId, @RoleName = :roleName, @IsActive = :isActive",
-    { loggedInUserId, roleName, isActive }
-  );
+// sp_SuperAdmin_GetUsers has no name or phone, so each user gets FullName + Phone from their patient / doctor /
+// pharmacist profile (matched on UserId). That is what lets ?search= find users by name or phone.
+// ponytail: 3 extra list calls per request, and Admin/SuperAdmin users stay FullName/Phone = null (no list SP for their
+// profiles); inactive doctors too (sp_Doctor_GetAllDoctors returns active only). Ask the DB team to join the profile
+// tables into sp_SuperAdmin_GetUsers, then delete withNames().
+async function list(loggedInUserId, { roleName, isActive }) {
+  const [users, people] = await Promise.all([
+    runSp(
+      "EXEC dbo.sp_SuperAdmin_GetUsers @LoggedInUserId = :loggedInUserId, @RoleName = :roleName, @IsActive = :isActive",
+      { loggedInUserId, roleName, isActive }
+    ),
+    namesByUserId(loggedInUserId),
+  ]);
+  return users.map((u) => ({ ...u, FullName: null, Phone: null, ...people.get(Number(u.UserId)) }));
+}
+
+// UserId -> { FullName, Phone }. A profile list that fails only costs its names; the user list still loads.
+async function namesByUserId(loggedInUserId) {
+  const safe = (promise) => promise.catch(() => []);
+  const fullName = (r) => (r.FullName || r.DoctorName || [r.FirstName, r.LastName].filter(Boolean).join(" ")).trim() || null;
+  const lists = await Promise.all([
+    safe(require("../admin-profile/admin-profile.service").list("patient", loggedInUserId)),
+    safe(require("../doctor-profiles/doctor-profile.service").list()),
+    safe(require("../pharmacist-profile/pharmacist-profile.service").list(loggedInUserId)),
+  ]);
+  const map = new Map();
+  for (const r of lists.flat()) if (r.UserId != null) map.set(Number(r.UserId), { FullName: fullName(r), Phone: r.Phone ?? null });
+  return map;
 }
 
 async function getOne(loggedInUserId, userId) {

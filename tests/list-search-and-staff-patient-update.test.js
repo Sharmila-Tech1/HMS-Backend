@@ -108,11 +108,18 @@ describe("server-side search, filters and paging", () => {
       expect(res.body.message).not.toContain("PasswordHash");
     });
 
-    it("without any params the whole list still comes back, newest first", async () => {
+    it("without any params: 10 per page (page 1, newest first), like the SuperAdmin lists", async () => {
       const res = await get("/admin-profile/patients");
-      expect(res.body.data).toHaveLength(25);
+      expect(res.body.data).toHaveLength(10);
       expect(res.body.data[0].PatientId).toBe("25");
-      expect(res.body.meta).toMatchObject({ total: 25, totalPages: 1, overallTotal: 25 });
+      expect(res.body.meta).toEqual({ total: 25, page: 1, pageSize: 10, totalPages: 3, overallTotal: 25 });
+      expect((await get("/admin-profile/doctors")).body.meta).toMatchObject({ page: 1, pageSize: 10 });
+    });
+
+    it("search without page params still looks at ALL patients, not just the first 10", async () => {
+      const res = await get("/admin-profile/patients?search=raghu"); // patient 3 is the 23rd newest: page 3 without search
+      expect(res.body.data.map((p) => p.PatientId)).toEqual(["3"]);
+      expect(res.body.meta).toMatchObject({ total: 1, page: 1, pageSize: 10, totalPages: 1, overallTotal: 25 });
     });
 
     it("rejects bad query input", async () => {
@@ -171,7 +178,7 @@ describe("server-side search, filters and paging", () => {
 
   describe("PUT /admin-profile/patients/:key (staff edit a patient)", () => {
     const form = {
-      fullName: "Raghu Ram Kumar", phone: "9876500003", email: "RAGHU@gmail.com", gender: "Male", dateOfBirth: "1990-01-05",
+      firstName: "Raghu", lastName: "Ram Kumar", phone: "9876500003", email: "RAGHU@gmail.com", gender: "Male", dateOfBirth: "1990-01-05",
       bloodGroup: "O+", address: "12 MG Road, Hyderabad", height: 172, weight: 70, allergies: null,
       relativeName: "Sita", relativeRelationship: "Spouse", relativePhone: "9876511111",
     };
@@ -208,10 +215,10 @@ describe("server-side search, filters and paging", () => {
     });
 
     it("validates the form before touching the database", async () => {
-      const { fullName, gender, ...rest } = form;
+      const { firstName, gender, ...rest } = form;
       const res = await put("3", { ...rest, bloodGroup: "Z+" });
       expect(res.status).toBe(422);
-      expect(res.body.errors.map((e) => e.field).sort()).toEqual(["bloodGroup", "fullName", "gender"]);
+      expect(res.body.errors.map((e) => e.field).sort()).toEqual(["bloodGroup", "firstName", "gender"]);
       expect((await put("ab", form)).status).toBe(422); // bad :key
       expect(query).not.toHaveBeenCalled();
     });
@@ -229,7 +236,7 @@ describe("server-side search, filters and paging", () => {
   it("Admin can still register a patient (POST /patient-auth/register accepts an Admin token)", async () => {
     query.mockResolvedValue([{ StatusCode: 201, UserId: "60", PatientId: "30", Message: "Patient registered successfully." }]);
     const res = await request(app).post("/api/v1/patient-auth/register").set("Authorization", admin).send({
-      username: "newpat", password: "Newpat@123", email: "n@x.com", fullName: "New Pat", gender: "Male", dateOfBirth: "2000-01-01",
+      username: "newpat", password: "Newpat@123", email: "n@x.com", firstName: "New", lastName: "Pat", gender: "Male", dateOfBirth: "2000-01-01",
       phone: "9999999999", address: "Somewhere 1", relativeName: "A", relativeRelationship: "Friend", relativePhone: "8888888888",
     });
     expect(res.status).toBe(201);

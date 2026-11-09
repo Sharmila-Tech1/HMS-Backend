@@ -4,6 +4,7 @@ const { success } = require("../../utils/response");
 const { asyncHandler } = require("../../middleware/error.middleware");
 const { profileSchema } = require("../patient-profile/patient-profile.controller").schemas;
 const { createAccountSchema } = require("../accounts/accounts.controller").schemas;
+const { userIdByUsername } = require("../accounts/accounts.service");
 
 const optional = (schema) => schema.allow(null, "").empty("").default(null);
 
@@ -24,7 +25,7 @@ const registerSchema = profileSchema.keys({
 });
 
 const register = asyncHandler(async (req, res) => {
-  const data = await service.register(req.body);
+  const data = await service.register(req.body, req.user?.id ?? null); // req.user is set only for a valid staff token
   const notSaved = service.notSavedFields(req.body);
   return success(res, {
     data,
@@ -34,4 +35,25 @@ const register = asyncHandler(async (req, res) => {
   });
 });
 
-module.exports = { register, schemas: { registerSchema } };
+// Live check while typing: usernames are unique across every role (dbo.users), so any form can use it.
+const usernameQuerySchema = Joi.object({ username: createAccountSchema.extract("username") });
+const usernameAvailable = asyncHandler(async (req, res) => {
+  const available = !(await userIdByUsername(req.query.username));
+  return success(res, { data: { available }, message: available ? "Username is available." : "Username already exists." });
+});
+
+// Live check once name + phone are typed: tells the form whether this patient is already registered.
+const patientQuerySchema = Joi.object({
+  firstName: profileSchema.extract("firstName"),
+  lastName: profileSchema.extract("lastName"),
+  phone: profileSchema.extract("phone"),
+});
+const patientExists = asyncHandler(async (req, res) => {
+  const exists = await service.patientExists(req.query);
+  return success(res, {
+    data: { exists },
+    message: exists ? "A patient with this name and phone number already exists." : "No patient with this name and phone number.",
+  });
+});
+
+module.exports = { register, usernameAvailable, patientExists, schemas: { registerSchema, usernameQuerySchema, patientQuerySchema } };

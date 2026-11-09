@@ -5,7 +5,7 @@ const app = require("../src/app");
 
 const patientToken = `Bearer ${signToken({ sub: 8, roleName: "Patient" })}`;
 const adminToken = `Bearer ${signToken({ sub: 1, roleName: "Admin" })}`;
-const profile = { fullName: "Eleanor Shah", phone: "9876543210", dateOfBirth: "2000-05-15", bloodGroup: "O+", gender: "Female", address: "Hyderabad", height: 165, weight: 60 };
+const profile = { firstName: "Eleanor", lastName: "Shah", phone: "9876543210", dateOfBirth: "2000-05-15", bloodGroup: "O+", gender: "Female", address: "Hyderabad", height: 165, weight: 60 };
 
 describe("/api/v1/patient-profile", () => {
   let query;
@@ -20,15 +20,14 @@ describe("/api/v1/patient-profile", () => {
     expect(res.body.message).toBe("Patient profile retrieved successfully.");
   });
 
-  it("returns FullName and splits fullName for sp_UpdatePatientProfile", async () => {
+  it("returns FullName and passes firstName / lastName to sp_UpdatePatientProfile", async () => {
     query.mockResolvedValue([{ StatusCode: 200, FirstName: "Sai", LastName: "Ram Kumar" }]);
     const got = await request(app).get("/api/v1/patient-profile").set("Authorization", patientToken);
     expect(got.body.data.FullName).toBe("Sai Ram Kumar");
 
-    await request(app).put("/api/v1/patient-profile").set("Authorization", patientToken).send({ ...profile, fullName: "  Sai   Ram Kumar " });
+    await request(app).put("/api/v1/patient-profile").set("Authorization", patientToken).send({ ...profile, firstName: " Sai ", lastName: "Ram Kumar" });
     expect(query.mock.calls[1][1].replacements).toMatchObject({ firstName: "Sai", lastName: "Ram Kumar" });
-    expect(query.mock.calls[1][1].replacements).not.toHaveProperty("fullName");
-    await request(app).put("/api/v1/patient-profile").set("Authorization", patientToken).send({ ...profile, fullName: "Daniel" });
+    await request(app).put("/api/v1/patient-profile").set("Authorization", patientToken).send({ ...profile, firstName: "Daniel", lastName: "" });
     expect(query.mock.calls[2][1].replacements).toMatchObject({ firstName: "Daniel", lastName: null });
   });
 

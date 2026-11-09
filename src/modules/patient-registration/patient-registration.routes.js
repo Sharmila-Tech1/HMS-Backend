@@ -7,11 +7,18 @@ const { validate } = require("../../middleware/validation.middleware");
 //  - no Authorization header  -> patient self-signup from the landing page
 //  - a SuperAdmin or Admin Bearer token -> staff registering a patient from their portal (req.user is set)
 //  - any other token (expired, Doctor, Pharmacist, Patient) -> 401 / 403, never silently treated as self-signup
-// ponytail: the token doesn't change what's saved yet; pass req.user.id as @CreatedByUserId once sp_RegisterPatient has it.
+// The staff user's id goes to sp_RegisterPatient as @CreatedByUserId; no token -> NULL (self-signup).
 const staffIfToken = (req, res, next) =>
   req.headers.authorization ? requireTokenRole("SuperAdmin", "Admin")(req, res, next) : next();
 
 const router = Router();
 router.post("/register", staffIfToken, validate(controller.schemas.registerSchema), controller.register);
+
+// GET /patient-auth/username-available?username=ravi01 -> { available: true|false }. Public (landing page signup).
+// ponytail: no rate limit; add express-rate-limit here if someone starts probing usernames.
+router.get("/username-available", validate(controller.schemas.usernameQuerySchema, { source: "query" }), controller.usernameAvailable);
+
+// GET /patient-auth/patient-exists?firstName=Ravi&lastName=Kumar&phone=9876543210 -> { exists: true|false }. Public, like username-available.
+router.get("/patient-exists", validate(controller.schemas.patientQuerySchema, { source: "query" }), controller.patientExists);
 
 module.exports = router;

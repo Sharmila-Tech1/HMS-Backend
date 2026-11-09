@@ -15,7 +15,8 @@ router.use("/pharmacist-auth", pharmacist.registerRouter, buildAccountRouter("Ph
 router.use("/admin-auth", buildAccountRouter("Admin"));
 
 // Profiles
-router.use("/superadmin-profile", require("../modules/superadmin-profile/superadmin-profile.routes"));
+const superAdminProfile = require("../modules/superadmin-profile/superadmin-profile.routes");
+router.use("/superadmin-profile", superAdminProfile.router);
 router.use("/superadmin/users", require("../modules/superadmin-users/superadmin-users.routes"));
 const adminProfile = require("../modules/admin-profile/admin-profile.routes");
 router.use("/admin-profile", adminProfile.router);
@@ -30,6 +31,7 @@ router.use("/patient-profile", require("../modules/patient-profile/patient-profi
 router.use("/pharmacist-profile", pharmacist.selfRouter);
 router.use("/superadmin/pharmacists", pharmacist.superAdminRouter);
 router.use("/superadmin/appointments", require("../modules/superadmin-appointments/superadmin-appointments.routes"));
+router.use("/superadmin/search", superAdminProfile.searchRouter); // one search over users, patients, doctors, pharmacists, appointments
 
 // Patient's own appointments and documents
 router.use("/patient-appointments", require("../modules/patient-appointments/patient-appointments.routes"));

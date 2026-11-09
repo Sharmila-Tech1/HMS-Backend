@@ -26,6 +26,17 @@ const create = asyncHandler(async (req, res) => {
   return success(res, { data, message: data.Message, status: 201 });
 });
 
+// GET / PUT /admin-profile: the signed-in Admin's own profile. PUT takes the same fields as create (send the complete form).
+const get = asyncHandler(async (req, res) => {
+  const data = await service.get(req.user.id);
+  return success(res, { data, message: data.Message });
+});
+
+const update = asyncHandler(async (req, res) => {
+  const data = await service.update(req.user.id, req.body);
+  return success(res, { data, message: data?.Message || "Admin profile updated." });
+});
+
 // ?search= / ?filter[Column]= / ?page= / ?pageSize= (see utils/paginate.js); applied to the whole list, before paging.
 const listOf = (kind) => asyncHandler(async (req, res) => success(res, listPage(await service.list(kind, req.user.id), req.query)));
 
@@ -70,4 +81,4 @@ const updatePatient = asyncHandler(async (req, res) => {
   return success(res, { data, message: data?.Message || "Patient profile updated." });
 });
 
-module.exports = { create, listOf, getOneOf, getPatientFull, listPatientsFull, updatePatient, schemas: { createSchema, updatePatientSchema } };
+module.exports = { create, get, update, listOf, getOneOf, getPatientFull, listPatientsFull, updatePatient, schemas: { createSchema, updatePatientSchema } };

@@ -2,12 +2,22 @@ const { runSp } = require("../../utils/sp");
 const { ApiError } = require("../../middleware/error.middleware");
 const { hhmm } = require("../doctor-availability/doctor-availability.service");
 
+const PROFILE_PARAMS = `@FirstName = :firstName, @LastName = :lastName,
+      @Phone = :phone, @Email = :email, @Designation = :designation, @Department = :department`;
+
 async function create(userId, profile) {
-  const [row] = await runSp(
-    `EXEC dbo.sp_CreateAdminProfile @UserId = :userId, @FirstName = :firstName, @LastName = :lastName,
-      @Phone = :phone, @Email = :email, @Designation = :designation, @Department = :department`,
-    { ...profile, userId }
-  );
+  const [row] = await runSp(`EXEC dbo.sp_CreateAdminProfile @UserId = :userId, ${PROFILE_PARAMS}`, { ...profile, userId });
+  return row;
+}
+
+async function get(userId) {
+  const [row] = await runSp("EXEC dbo.sp_GetAdminProfile @UserId = :userId", { userId });
+  if (!row) throw new ApiError(404, "Admin profile not found.");
+  return row;
+}
+
+async function update(userId, profile) {
+  const [row] = await runSp(`EXEC dbo.sp_UpdateAdminProfile @UserId = :userId, ${PROFILE_PARAMS}`, { ...profile, userId });
   return row;
 }
 
@@ -53,4 +63,4 @@ async function getOne(kind, adminUserId, { id, username }) {
   return row;
 }
 
-module.exports = { create, list, getOne };
+module.exports = { create, get, update, list, getOne };

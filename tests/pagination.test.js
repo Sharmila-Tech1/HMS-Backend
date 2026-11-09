@@ -34,7 +34,7 @@ describe("paginated endpoints", () => {
     const res = await request(app).get("/api/v1/superadmin/users?roleName=Doctor&page=3&pageSize=20").set("Authorization", superAdmin);
     expect(res.status).toBe(200);
     expect(res.body.data.map((u) => u.UserId)).toEqual(["41", "42", "43", "44", "45"]);
-    expect(res.body.meta).toEqual({ total: 45, page: 3, pageSize: 20, totalPages: 3 });
+    expect(res.body.meta).toEqual({ total: 45, page: 3, pageSize: 20, totalPages: 3, overallTotal: 45 });
     expect(res.body.message).toBe("45 user(s) found.");
     expect(query.mock.calls[0][1].replacements).not.toHaveProperty("page");
   });
@@ -111,5 +111,20 @@ describe("paginated endpoints", () => {
       const r = await request(app).get(`${url}?${bad}`).set("Authorization", token);
       expect(r.status).toBe(422);
     }
+  });
+});
+
+describe("super admin lists search the whole list, not just the current page", () => {
+  afterEach(() => jest.restoreAllMocks());
+  it.each([
+    ["/api/v1/superadmin/users", (i) => ({ UserId: i, Username: `user${i}`, PhoneNumber: `90000${String(i).padStart(5, "0")}` })],
+    ["/api/v1/superadmin/pharmacists", (i) => ({ PharmacistId: i, FullName: `Pharma ${i}`, PhoneNumber: `90000${String(i).padStart(5, "0")}` })],
+    ["/api/v1/superadmin/appointments", (i) => ({ AppointmentId: i, PatientName: `Patient ${i}`, PatientPhone: `90000${String(i).padStart(5, "0")}` })],
+  ])("%s?search= finds a row that sits on page 3", async (url, make) => {
+    jest.spyOn(sequelize, "query").mockResolvedValue(rows(25, make));
+    const res = await request(app).get(`${url}?search=9000000023&page=1&pageSize=10`).set("Authorization", superAdmin);
+    expect(res.status).toBe(200);
+    expect(res.body.data).toHaveLength(1);
+    expect(res.body.meta).toMatchObject({ total: 1, totalPages: 1, overallTotal: 25 });
   });
 });
