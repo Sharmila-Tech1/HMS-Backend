@@ -96,7 +96,7 @@ describe("/api/v1/admin-profile", () => {
     const res = await request(app).get("/api/v1/admin-profile/doctors/5").set("Authorization", adminToken);
     expect(res.status).toBe(200);
     expect(res.body.data).toEqual({ id: "5", DayOfWeek: "Monday", StartTime: "09:00", EndTime: "18:00" });
-    expect(query.mock.calls[0][0]).toBe("EXEC dbo.sp_AdminViewDoctorAvailability");
+    expect(query.mock.calls[0][0]).toBe("EXEC dbo.usp_DoctorAvailability_AdminView");
   });
 
   it("finds a patient by username in the full list (the SP has no @Username)", async () => {

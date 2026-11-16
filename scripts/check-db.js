@@ -29,7 +29,7 @@ function callsInSource() {
     if (loginSp) add(loginSp, ["UsernameOrEmail"]);
   }
   add("sp_AdminViewPatientProfile", ["AdminUserId", "PatientId"]);
-  add("sp_AdminViewDoctorAvailability", []);
+  add("usp_DoctorAvailability_AdminView", []);
   return calls;
 }
 

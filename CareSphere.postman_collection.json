@@ -89,7 +89,7 @@
           ]
         },
         {
-          "name": "Login (any role, no role picker)",
+          "name": "Login (SuperAdmin or Admin only)",
           "request": {
             "method": "POST",
             "header": [
@@ -310,42 +310,6 @@
           }
         },
         {
-          "name": "Create admin account",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/admin-auth/register",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "admin-auth",
-                "register"
-              ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{superAdminToken}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"username\": \"admin1\",\n  \"email\": \"admin1@test.com\",\n  \"password\": \"Admin@123\"\n}"
-            }
-          }
-        },
-        {
           "name": "Create doctor account",
           "request": {
             "method": "POST",
@@ -421,109 +385,7 @@
     },
     {
       "name": "3. SuperAdmin profile",
-      "item": [
-        {
-          "name": "Create my profile",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/superadmin-profile",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "superadmin-profile"
-              ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{superAdminToken}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"firstName\": \"System\",\n  \"lastName\": \"Admin\",\n  \"phone\": \"9999999999\",\n  \"email\": \"superadmin@test.com\"\n}"
-            }
-          }
-        },
-        {
-          "name": "Get my profile",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/superadmin-profile",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "superadmin-profile"
-              ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{superAdminToken}}",
-                  "type": "string"
-                }
-              ]
-            }
-          }
-        },
-        {
-          "name": "Update my profile",
-          "request": {
-            "method": "PUT",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/superadmin-profile",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "superadmin-profile"
-              ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{superAdminToken}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"firstName\": \"System\",\n  \"lastName\": \"Admin\",\n  \"phone\": \"9999999999\",\n  \"email\": \"superadmin@test.com\",\n  \"designation\": null\n}"
-            }
-          }
-        }
-      ]
+      "item": []
     },
     {
       "name": "4. Admin profile & views",
@@ -2618,7 +2480,7 @@
     },
     {
       "name": "10. Doctor availability",
-      "description": "View: any signed-in user. Create/update/delete: SuperAdmin or Admin. dayOfWeek Monday..Sunday, times HH:mm (24h). Create saves {{availabilityId}}.",
+      "description": "View: any signed-in user. Create/update/delete: SuperAdmin or Admin. dayOfWeek Monday..Sunday, times HH:mm (24h). Create saves {{availabilityId}}. Slots: GET /doctor-availability/:doctorId/slots?date=DD/MM/YYYY (free/booked 15-min slots).",
       "item": [
         {
           "name": "Create availability (SuperAdmin)",
@@ -2651,7 +2513,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"doctorId\": 1,\n  \"dayOfWeek\": \"Monday\",\n  \"startTime\": \"09:00\",\n  \"endTime\": \"13:00\",\n  \"slotMinutes\": 30,\n  \"consultationFee\": 500\n}"
+              "raw": "{\n  \"doctorId\": 1,\n  \"days\": [\"Monday\", \"Tuesday\", \"Wednesday\", \"Thursday\", \"Friday\"],\n  \"startTime\": \"09:00\",\n  \"endTime\": \"13:00\",\n  \"consultationFee\": 500\n}"
             }
           },
           "event": [
@@ -2700,6 +2562,45 @@
           }
         },
         {
+          "name": "Get doctor slots for a date (as patient)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/doctor-availability/1/slots?date=16/11/2026",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "doctor-availability",
+                "1",
+                "slots"
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "16/11/2026"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{patientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
           "name": "Update availability",
           "request": {
             "method": "PUT",
@@ -2731,12 +2632,12 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"dayOfWeek\": \"Monday\",\n  \"startTime\": \"09:00\",\n  \"endTime\": \"14:00\",\n  \"slotMinutes\": 30,\n  \"consultationFee\": 500\n}"
+              "raw": "{\n  \"dayOfWeek\": \"Monday\",\n  \"startTime\": \"09:00\",\n  \"endTime\": \"14:00\",\n  \"consultationFee\": 500\n}"
             }
           }
         },
         {
-          "name": "Overlapping slot (expect 409)",
+          "name": "Availability already exists (expect 409)",
           "request": {
             "method": "POST",
             "header": [
@@ -2766,7 +2667,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"doctorId\": 1,\n  \"dayOfWeek\": \"Monday\",\n  \"startTime\": \"10:00\",\n  \"endTime\": \"11:00\",\n  \"slotMinutes\": 30,\n  \"consultationFee\": 500\n}"
+              "raw": "{\n  \"doctorId\": 1,\n  \"days\": [\"Monday\"],\n  \"startTime\": \"10:00\",\n  \"endTime\": \"11:00\",\n  \"consultationFee\": 500\n}"
             }
           }
         },
@@ -3374,6 +3275,478 @@
                   "type": "string"
                 }
               ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "15. Booking flow (Patient / Admin / SuperAdmin)",
+      "item": [
+        {
+          "name": "[Patient] 1. Specializations",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/doctors/specializations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "doctors",
+                "specializations"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{patientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "[Patient] 2. Doctors of a specialization",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/doctors?specialization=Cardiology",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "doctors"
+              ],
+              "query": [
+                {
+                  "key": "specialization",
+                  "value": "Cardiology"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{patientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "[Patient] 3. Doctor weekly schedule",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/doctor-availability/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "doctor-availability",
+                "1"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{patientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "[Patient] 4. Free slots for a date",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/doctor-availability/1/slots?date=01/12/2026",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "doctor-availability",
+                "1",
+                "slots"
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "01/12/2026"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{patientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "[Admin] 1. Specializations",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/doctors/specializations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "doctors",
+                "specializations"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "[Admin] 2. Doctors of a specialization",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/doctors?specialization=Cardiology",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "doctors"
+              ],
+              "query": [
+                {
+                  "key": "specialization",
+                  "value": "Cardiology"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "[Admin] 3. Doctor weekly schedule",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/doctor-availability/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "doctor-availability",
+                "1"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "[Admin] 4. Free slots for a date",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/doctor-availability/1/slots?date=01/12/2026",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "doctor-availability",
+                "1",
+                "slots"
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "01/12/2026"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "[SuperAdmin] 1. Specializations",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/doctors/specializations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "doctors",
+                "specializations"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{superAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "[SuperAdmin] 2. Doctors of a specialization",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/doctors?specialization=Cardiology",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "doctors"
+              ],
+              "query": [
+                {
+                  "key": "specialization",
+                  "value": "Cardiology"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{superAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "[SuperAdmin] 3. Doctor weekly schedule",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/doctor-availability/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "doctor-availability",
+                "1"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{superAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "[SuperAdmin] 4. Free slots for a date",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/doctor-availability/1/slots?date=01/12/2026",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "doctor-availability",
+                "1",
+                "slots"
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "01/12/2026"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{superAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "[Patient] 5. Book",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/patient-appointments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "patient-appointments"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{patientToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"doctorId\": 1,\n  \"appointmentDateTime\": \"2026-12-01T10:30\",\n  \"appointmentType\": \"OPD\",\n  \"reason\": \"Fever\"\n}"
+            }
+          }
+        },
+        {
+          "name": "[Admin] 5. Book for a patient",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/appointments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "appointments"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"doctorId\": 1,\n  \"appointmentDateTime\": \"2026-12-01T10:30\",\n  \"appointmentType\": \"OPD\",\n  \"reason\": \"Fever\",\n  \"patientId\": 1\n}"
+            }
+          }
+        },
+        {
+          "name": "[SuperAdmin] 5. Book for a patient",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/superadmin/appointments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "superadmin",
+                "appointments"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{superAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"doctorId\": 1,\n  \"appointmentDateTime\": \"2026-12-01T10:30\",\n  \"appointmentType\": \"OPD\",\n  \"reason\": \"Fever\",\n  \"patientId\": 1\n}"
             }
           }
         }

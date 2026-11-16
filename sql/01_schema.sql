@@ -75,7 +75,7 @@ CREATE TABLE dbo.Doctors (
     phone                 NVARCHAR(20)  NOT NULL,
     email                 NVARCHAR(150) NULL,
     qualification_degree  NVARCHAR(255) NULL,
-    specialization        NVARCHAR(100) NULL,
+    department_name        NVARCHAR(100) NULL,
     years_of_experience   INT NULL CHECK (years_of_experience BETWEEN 0 AND 70),
     consultation_fee      DECIMAL(10,2) NULL CHECK (consultation_fee >= 0),
     available_days        NVARCHAR(50)  NULL,       -- "Mon,Tue,Wed"

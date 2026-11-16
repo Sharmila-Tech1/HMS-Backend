@@ -185,3 +185,22 @@ BEGIN
            N'Appointment status updated successfully.' AS Message;
 END
 GO
+
+-- Doctor's own appointments. Dates optional (NULL = no limit); @ToDate inclusive. Soonest first so a day reads as a schedule.
+CREATE OR ALTER PROCEDURE dbo.sp_Doctor_GetAppointments
+    @UserId INT, @FromDate DATE = NULL, @ToDate DATE = NULL, @Status NVARCHAR(20) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF dbo.fn_UserHasRole(@UserId, N'Doctor') = 0
+    BEGIN RAISERROR('Only a Doctor can view their appointments.', 16, 1); RETURN; END
+
+    SELECT v.* FROM dbo.vw_Appointments v
+    JOIN dbo.Doctors d ON d.id = v.DoctorId
+    WHERE d.user_id = @UserId
+      AND (@FromDate IS NULL OR v.AppointmentDateTime >= @FromDate)
+      AND (@ToDate IS NULL OR v.AppointmentDateTime < DATEADD(DAY, 1, CAST(@ToDate AS DATETIME2(0))))
+      AND (@Status IS NULL OR v.Status = @Status)
+    ORDER BY v.AppointmentDateTime ASC;
+END
+GO

@@ -22,10 +22,10 @@ async function update(userId, profile) {
 }
 
 // sp_AdminViewPatientProfile takes @AdminUserId + an optional id (null = all).
-// sp_AdminViewDoctorAvailability takes no parameters (confirmed by `npm run check:db`), so its id filter runs here.
+// usp_DoctorAvailability_AdminView takes no parameters (confirmed by `npm run check:db`), so its id filter runs here.
 const VIEWS = {
   patient: { sp: "sp_AdminViewPatientProfile", idParam: "PatientId", label: "Patient" },
-  doctor: { sp: "sp_AdminViewDoctorAvailability", idParam: "DoctorId", label: "Doctor", noParams: true },
+  doctor: { sp: "usp_DoctorAvailability_AdminView", idParam: "DoctorId", label: "Doctor", noParams: true },
 };
 
 async function list(kind, adminUserId, id = null) {
@@ -36,12 +36,13 @@ async function list(kind, adminUserId, id = null) {
     const rows = await runSp(`EXEC dbo.${sp} @AdminUserId = :adminUserId, @${idParam} = :id`, { adminUserId, id });
     return rows.sort((x, y) => Number(y[idParam]) - Number(x[idParam]));
   }
-  // This SP names the doctor's id column "id" and returns SQL TIME as 1970-01-01 Dates; give the API "HH:mm".
+  // This SP names the doctor's id column "doctorId" and returns SQL TIME as 1970-01-01 Dates; give the API "HH:mm".
   const rows = (await runSp(`EXEC dbo.${sp}`)).map((r) => ({ ...r, StartTime: hhmm(r.StartTime), EndTime: hhmm(r.EndTime) }));
   // Newest doctor first; a doctor's slots stay together in the procedure's order (sort is stable).
-  // ponytail: sorted here; drop the sort once sp_AdminViewDoctorAvailability has ORDER BY id DESC.
-  rows.sort((a, b) => Number(b[idParam] ?? b.id) - Number(a[idParam] ?? a.id));
-  return id ? rows.filter((r) => String(r[idParam] ?? r.id) === String(id)) : rows;
+  // ponytail: sorted here; drop the sort once usp_DoctorAvailability_AdminView has ORDER BY doctorId DESC.
+  const did = (r) => r[idParam] ?? r.doctorId ?? r.id;
+  rows.sort((a, b) => Number(did(b)) - Number(did(a)));
+  return id ? rows.filter((r) => String(did(r)) === String(id)) : rows;
 }
 
 const usernameOf = (row) => Object.entries(row).find(([k]) => k.toLowerCase() === "username")?.[1];

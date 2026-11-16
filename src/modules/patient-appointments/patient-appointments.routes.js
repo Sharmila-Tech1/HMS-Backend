@@ -4,17 +4,25 @@ const { requireTokenRole } = require("../../middleware/auth.middleware");
 const { pageable } = require("../../utils/paginate");
 const { validate } = require("../../middleware/validation.middleware");
 
-const { bookSchema, landingBookSchema, idParamSchema } = controller.schemas;
+const { bookSchema, landingBookSchema, idParamSchema, rescheduleSchema, doctorsQuerySchema, landingDoctorsQuerySchema } = controller.schemas;
 const router = Router();
 
 // Public (no token): must stay above the Patient-only guard below.
 // ponytail: no rate limit, same as /patient-auth/register; add express-rate-limit here if bots start spamming bookings.
 router.post("/book-from-landing", validate(landingBookSchema), controller.bookFromLandingPage);
 
+// Public doctor names for the landing page (id, name, speciality only).
+router.get("/landing-doctors", validate(landingDoctorsQuerySchema, { source: "query" }), controller.landingDoctors);
+
 router.use(requireTokenRole("Patient"));
+
+// Patient's booking screen: speciality dropdown, then doctors (10 per page). Booking itself is POST / below.
+router.get("/doctors/specializations", controller.doctorSpecializations);
+router.get("/doctors", validate(doctorsQuerySchema, { source: "query" }), controller.doctors);
 
 router.post("/", validate(bookSchema), controller.book);
 router.get("/", pageable, controller.list);
 router.patch("/:id/cancel", validate(idParamSchema, { source: "params" }), controller.cancel);
+router.patch("/:id/reschedule", validate(idParamSchema, { source: "params" }), validate(rescheduleSchema), controller.reschedule);
 
 module.exports = router;

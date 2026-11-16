@@ -8,7 +8,7 @@ const optional = (schema) => schema.allow(null, "").empty("").default(null);
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const time = Joi.string().pattern(/^([01]\d|2[0-3]):[0-5]\d$/).messages({ "string.pattern.base": "{#label} must be HH:mm (24-hour)." });
 
-// The form's doctor details. Lengths mirror the sp_Doctor_* parameters.
+// The form's doctor details. Lengths mirror the usp_Doctor_* parameters.
 const profileFields = {
   firstName: Joi.string().trim().max(50).required(),
   lastName: optional(Joi.string().trim().max(50)),
@@ -23,15 +23,16 @@ const profileFields = {
   opdStartTime: optional(time), // "09:00"
   opdEndTime: optional(time), // "14:00"
   opdCabin: optional(Joi.string().trim().max(50)),
-  dutyStatus: optional(Joi.string().trim().max(30)),
+  dutyStatus: optional(Joi.string().valid("On Duty", "Available", "In Surgery", "Off Duty")), // the Doctors table only accepts these
   registrationNumber: optional(Joi.string().trim().max(50)),
+  doctorCode: optional(Joi.string().trim().max(50)), // generated on registration when omitted; kept as-is on update when omitted
 };
 
-// The database stores days as text ("Mon,Tue,Wed") and the OPD timing as one "HH:mm-HH:mm" shift string.
-const toDb = ({ availableDays, opdStartTime, opdEndTime, ...rest }) => ({
+// The database stores days as text ("Mon,Tue,Wed") and calls the degree @Qualification; the OPD times go through as they are.
+const toDb = ({ availableDays, qualificationDegree, ...rest }) => ({
   ...rest,
+  qualification: qualificationDegree,
   availableDays: availableDays.length ? availableDays.join(",") : null,
-  shiftTime: opdStartTime && opdEndTime ? `${opdStartTime}-${opdEndTime}` : null,
 });
 const endAfterStart = (v, helpers) =>
   (v.opdStartTime && v.opdEndTime && v.opdEndTime <= v.opdStartTime ? helpers.message("opdEndTime must be after opdStartTime.") : v);

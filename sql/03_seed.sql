@@ -41,7 +41,7 @@ INSERT INTO dbo.admin_profiles (user_id, first_name, last_name, phone, email)
 SELECT u.id, N'Asha', N'Admin', N'9000000002', u.email FROM dbo.users u
 WHERE u.username = N'admin' AND NOT EXISTS (SELECT 1 FROM dbo.admin_profiles p WHERE p.user_id = u.id);
 
-INSERT INTO dbo.Doctors (user_id, first_name, last_name, gender, phone, email, qualification_degree, specialization,
+INSERT INTO dbo.Doctors (user_id, first_name, last_name, gender, phone, email, qualification_degree, department_name,
                          years_of_experience, consultation_fee, available_days, shift_time, opd_cabin, duty_status,
                          registration_number, created_by)
 SELECT u.id, N'John', N'Mathew', N'Male', N'9000000003', u.email, N'MBBS, MD', N'Cardiology',

@@ -26,6 +26,10 @@ module.exports = {
     expiresIn: process.env.JWT_EXPIRES_IN || "8h",
   },
 
+  // sp_RescheduleAppointment only accepts an Admin / SuperAdmin @LoggedInUserId. The patient reschedule API checks the appointment
+  // is the patient's own, then runs the procedure as this staff user. Empty = run it as the patient (works once the DB team lets patients through).
+  rescheduleServiceUserId: process.env.RESCHEDULE_SERVICE_USER_ID ? Number(process.env.RESCHEDULE_SERVICE_USER_ID) : null,
+
   bcryptSaltRounds: Number(process.env.BCRYPT_SALT_ROUNDS) || 10,
 
   // comma-separated list, e.g. CORS_ORIGIN=http://localhost:5173,http://192.168.0.41:5173

@@ -39,7 +39,7 @@ SELECT d.id AS DoctorId, d.user_id AS UserId, u.username AS Username,
        d.first_name AS FirstName, d.last_name AS LastName,
        TRIM(CONCAT(d.first_name, N' ', d.last_name)) AS DoctorName,
        d.gender AS Gender, d.phone AS Phone, d.email AS Email,
-       d.qualification_degree AS QualificationDegree, d.specialization AS Specialization,
+       d.qualification_degree AS QualificationDegree, d.department_name AS Specialization,
        d.years_of_experience AS YearsOfExperience, d.consultation_fee AS ConsultationFee,
        d.available_days AS AvailableDays, d.shift_time AS ShiftTime, d.opd_cabin AS OpdCabin,
        d.duty_status AS DutyStatus, d.registration_number AS RegistrationNumber,
@@ -79,7 +79,7 @@ SELECT a.id AS AppointmentId,
        a.patient_id AS PatientId, p.user_id AS PatientUserId, p.patient_mrn AS PatientMRN,
        TRIM(CONCAT(p.first_name, N' ', p.last_name)) AS PatientName, p.phone AS PatientPhone,
        a.doctor_id AS DoctorId, TRIM(CONCAT(d.first_name, N' ', d.last_name)) AS DoctorName,
-       d.specialization AS Specialization,
+       d.department_name AS Specialization,
        a.appointment_datetime AS AppointmentDateTime, a.reason AS Reason, a.status AS Status,
        a.created_at AS CreatedAt, a.updated_at AS UpdatedAt
 FROM dbo.Appointments a
@@ -329,7 +329,7 @@ BEGIN
     BEGIN TRAN;
         UPDATE dbo.Doctors
         SET first_name = @FirstName, last_name = @LastName, gender = @Gender, phone = @Phone, email = LOWER(@Email),
-            qualification_degree = @QualificationDegree, specialization = @Specialization,
+            qualification_degree = @QualificationDegree, department_name = @Specialization,
             years_of_experience = @YearsOfExperience, consultation_fee = @ConsultationFee,
             available_days = @AvailableDays, shift_time = @ShiftTime, opd_cabin = @OpdCabin,
             duty_status = @DutyStatus, registration_number = @RegistrationNumber, updated_at = SYSDATETIME()
@@ -370,7 +370,7 @@ BEGIN
         INSERT INTO dbo.user_roles (user_id, role_id) SELECT @UserId, id FROM dbo.roles WHERE role_name = N'Doctor';
 
         INSERT INTO dbo.Doctors (user_id, first_name, last_name, gender, phone, email, qualification_degree,
-                                 specialization, years_of_experience, consultation_fee, available_days, shift_time,
+                                 department_name, years_of_experience, consultation_fee, available_days, shift_time,
                                  opd_cabin, duty_status, registration_number, created_by)
         VALUES (@UserId, @FirstName, @LastName, @Gender, @Phone, LOWER(@Email), @QualificationDegree,
                 @Specialization, @YearsOfExperience, @ConsultationFee, @AvailableDays, @ShiftTime,

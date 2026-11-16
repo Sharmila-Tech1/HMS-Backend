@@ -12,11 +12,9 @@ const doctorRegistration = require("../modules/doctor-registration/doctor-regist
 router.use("/doctor-auth", doctorRegistration.registerRouter, buildAccountRouter("Doctor", { register: false }));
 const pharmacist = require("../modules/pharmacist-profile/pharmacist-profile.routes");
 router.use("/pharmacist-auth", pharmacist.registerRouter, buildAccountRouter("Pharmacist", { register: false }));
-router.use("/admin-auth", buildAccountRouter("Admin"));
 
 // Profiles
-const superAdminProfile = require("../modules/superadmin-profile/superadmin-profile.routes");
-router.use("/superadmin-profile", superAdminProfile.router);
+const { searchRouter } = require("../modules/superadmin-profile/superadmin-profile.routes");
 router.use("/superadmin/users", require("../modules/superadmin-users/superadmin-users.routes"));
 const adminProfile = require("../modules/admin-profile/admin-profile.routes");
 router.use("/admin-profile", adminProfile.router);
@@ -31,10 +29,12 @@ router.use("/patient-profile", require("../modules/patient-profile/patient-profi
 router.use("/pharmacist-profile", pharmacist.selfRouter);
 router.use("/superadmin/pharmacists", pharmacist.superAdminRouter);
 router.use("/superadmin/appointments", require("../modules/superadmin-appointments/superadmin-appointments.routes"));
-router.use("/superadmin/search", superAdminProfile.searchRouter); // one search over users, patients, doctors, pharmacists, appointments
+router.use("/admin/appointments", require("../modules/admin-appointments/admin-appointments.routes"));
+router.use("/superadmin/search", searchRouter); // one search over users, patients, doctors, pharmacists, appointments
 
 // Patient's own appointments and documents
 router.use("/patient-appointments", require("../modules/patient-appointments/patient-appointments.routes"));
+router.use("/doctor-appointments", require("../modules/doctor-appointments/doctor-appointments.routes"));
 router.use("/patient-documents", require("../modules/patient-documents/patient-documents.routes"));
 
 router.get("/health", (req, res) => res.json({ success: true, message: "CareSphere API is healthy." }));

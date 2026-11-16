@@ -29,7 +29,7 @@ async function namesByUserId(loggedInUserId) {
   const fullName = (r) => (r.FullName || r.DoctorName || [r.FirstName, r.LastName].filter(Boolean).join(" ")).trim() || null;
   const lists = await Promise.all([
     safe(require("../admin-profile/admin-profile.service").list("patient", loggedInUserId)),
-    safe(require("../doctor-profiles/doctor-profile.service").list()),
+    safe(require("../doctor-profiles/doctor-profile.service").list(loggedInUserId)),
     safe(require("../pharmacist-profile/pharmacist-profile.service").list(loggedInUserId)),
   ]);
   const map = new Map();

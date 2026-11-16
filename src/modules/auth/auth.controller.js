@@ -17,8 +17,9 @@ const superAdminLogin = asyncHandler(async (req, res) =>
 const adminLogin = asyncHandler(async (req, res) =>
   respond(res, await service.loginAsAdmin(req.body.usernameOrEmail, req.body.password)));
 
-// POST /auth/login: no role selection. data.RoleName ("SuperAdmin", "Admin", "Doctor", "Pharmacist", "Patient")
-// tells the frontend which module to open; the token carries the same role, so each module's APIs still check it.
+// POST /auth/login: SuperAdmin and Admin only (no role selection). data.RoleName ("SuperAdmin" | "Admin") tells the frontend which
+// module to open; the token carries the same role, so each module's APIs still check it. Doctor, Pharmacist and Patient accounts get
+// StatusCode 403 here and sign in at /doctor-auth/login, /pharmacist-auth/login and /patient-auth/login.
 const login = asyncHandler(async (req, res) =>
   respond(res, await service.loginAnyRole(req.body.usernameOrEmail, req.body.password)));
 

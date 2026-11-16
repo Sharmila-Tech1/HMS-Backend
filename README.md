@@ -35,6 +35,7 @@ Send `Authorization: Bearer <token>` on every route except logins, patient regis
 
 | Method | Path | Token | Stored procedure |
 |---|---|---|---|
+| POST | `/auth/login` | — | users / user_roles / roles. SuperAdmin and Admin accounts only (others get data.StatusCode 403 and use their own `/…-auth/login`) |
 | POST | `/auth/superadmin-login` | — | users / user_roles / roles |
 | POST | `/auth/admin-login` | — | users / user_roles / roles |
 | POST | `/patient-auth/register` | — or SuperAdmin / Admin | Full patient registration (account + profile): sp_RegisterPatient. No token = self-signup (landing page); a SuperAdmin or Admin token = registered by staff from their portal |
@@ -43,8 +44,6 @@ Send `Authorization: Bearer <token>` on every route except logins, patient regis
 | POST | `/doctor-auth/login` | — | sp_GetDoctorForLogin |
 | POST | `/pharmacist-auth/register` | SuperAdmin | Full pharmacist registration (account + profile, one transaction): sp_CreatePharmacistAccount + sp_CreatePharmacistProfile |
 | POST | `/pharmacist-auth/login` | — | sp_GetPharmacistForLogin |
-| POST | `/admin-auth/register` | SuperAdmin | sp_CreateAdminAccount |
-| POST / GET / PUT | `/superadmin-profile` | SuperAdmin | sp_Create / Get / UpdateSuperAdminProfile |
 | GET | `/superadmin/users[?roleName=Doctor&isActive=true]` | SuperAdmin | sp_SuperAdmin_GetUsers |
 | GET | `/superadmin/users/:id` | SuperAdmin | sp_SuperAdmin_GetUserById |
 | PUT | `/superadmin/users/:id` | SuperAdmin | sp_SuperAdmin_UpdateUser |
@@ -61,6 +60,13 @@ Send `Authorization: Bearer <token>` on every route except logins, patient regis
 | GET | `/doctor-profiles` | Admin, SuperAdmin | sp_Doctor_GetAllDoctors |
 | GET / PUT / DELETE | `/doctor-profiles/:key` | SuperAdmin | sp_Doctor_GetProfile / UpdateProfile / DeleteProfile |
 | GET / PUT | `/doctor-profile` | Doctor | own profile: sp_GetDoctorProfileByUserId / sp_UpdateDoctorOwnProfile |
+| GET | `/patient-appointments/landing-doctors[?specialization=]` | public | vw_Doctors (id, name, speciality only) |
+| GET | `/patient-appointments/doctors/specializations` | Patient | usp_Doctor_GetAllDoctors |
+| GET | `/patient-appointments/doctors?specialization=&page=&pageSize=` | Patient | usp_Doctor_GetAllDoctors (10 per page, no email/phone/login fields) |
+| PATCH | `/patient-appointments/:id/reschedule` | Patient | sp_RescheduleAppointment (own appointment, free slot; set RESCHEDULE_SERVICE_USER_ID in .env) |
+| GET | `/doctors/specializations`, `/doctors?specialization=` | SuperAdmin, Admin, Patient | usp_Doctor_GetAllDoctors |
+| GET | `/doctor-availability/:doctorId/slots?date=` | any signed-in user | usp_DoctorAvailability_GetSlots |
+| POST | `/admin/appointments` | Admin | sp_BookAppointment (patient's UserId) |
 | GET | `/doctor-availability/:doctorId` | any signed-in user | sp_GetDoctorAvailability |
 | POST | `/doctor-availability` | SuperAdmin, Admin | sp_CreateDoctorAvailability |
 | PUT / DELETE | `/doctor-availability/:id` | SuperAdmin, Admin | sp_Update / DeleteDoctorAvailability |

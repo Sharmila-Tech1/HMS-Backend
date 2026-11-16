@@ -23,7 +23,7 @@ BEGIN
     BEGIN TRAN;
         UPDATE dbo.Doctors
         SET first_name = @FirstName, last_name = @LastName, gender = @Gender, phone = @Phone, email = LOWER(@Email),
-            qualification_degree = @QualificationDegree, specialization = @Specialization,
+            qualification_degree = @QualificationDegree, department_name = @Specialization,
             years_of_experience = @YearsOfExperience, consultation_fee = @ConsultationFee,
             available_days = @AvailableDays, shift_time = @ShiftTime, opd_cabin = @OpdCabin,
             duty_status = @DutyStatus, registration_number = @RegistrationNumber, updated_at = SYSDATETIME()
@@ -64,7 +64,7 @@ BEGIN
         INSERT INTO dbo.user_roles (user_id, role_id) SELECT @UserId, id FROM dbo.roles WHERE role_name = N'Doctor';
 
         INSERT INTO dbo.Doctors (user_id, first_name, last_name, gender, phone, email, qualification_degree,
-                                 specialization, years_of_experience, consultation_fee, available_days, shift_time,
+                                 department_name, years_of_experience, consultation_fee, available_days, shift_time,
                                  opd_cabin, duty_status, registration_number, created_by)
         VALUES (@UserId, @FirstName, @LastName, @Gender, @Phone, LOWER(@Email), @QualificationDegree,
                 @Specialization, @YearsOfExperience, @ConsultationFee, @AvailableDays, @ShiftTime,

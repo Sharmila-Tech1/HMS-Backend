@@ -13,8 +13,9 @@ const { signToken } = require("../../utils/jwt");
  * FK). Remodeling every table for one endpoint isn't worth it, so this
  * queries the real columns directly instead of going through User/Role.
  */
-// expectedRole null = any role (POST /auth/login): the account's own role decides, and RoleName tells the frontend where to go.
+// expectedRole: one role, or a list of roles that may use this login (POST /auth/login = SuperAdmin or Admin only).
 async function loginByRole(usernameOrEmail, password, expectedRole = null) {
+  const allowed = [].concat(expectedRole || []);
   const value = String(usernameOrEmail || "").trim();
   const rows = await sequelize.query(
     `SELECT u.id, u.username, u.email, u.password_hash AS passwordHash,
@@ -27,7 +28,7 @@ async function loginByRole(usernameOrEmail, password, expectedRole = null) {
     { replacements: { value }, type: QueryTypes.SELECT }
   );
   // A user can hold several roles (user_roles); take the one asked for, else the first active one.
-  const user = (expectedRole && rows.find((r) => r.roleName === expectedRole)) || rows.find((r) => r.roleName) || rows[0];
+  const user = (allowed.length && rows.find((r) => allowed.includes(r.roleName))) || rows.find((r) => r.roleName) || rows[0];
 
   if (!user) return { StatusCode: 404, Username: null, Email: null, RoleName: null, Message: "Account not found." };
   if (user.isLocked) return { StatusCode: 423, Username: user.username, Email: user.email, RoleName: user.roleName, Message: "This account is locked." };
@@ -35,8 +36,11 @@ async function loginByRole(usernameOrEmail, password, expectedRole = null) {
   if (!user.roleName) {
     return { StatusCode: 403, Username: user.username, Email: user.email, RoleName: null, Message: "This account has no active role." };
   }
-  if (expectedRole && user.roleName !== expectedRole) {
-    return { StatusCode: 403, Username: user.username, Email: user.email, RoleName: user.roleName, Message: `This account is not a ${expectedRole} account.` };
+  if (allowed.length && !allowed.includes(user.roleName)) {
+    const Message = allowed.length === 1
+      ? `This account is not a ${allowed[0]} account.`
+      : `This login is for ${allowed.join(" and ")} accounts only. Use your own module's login.`;
+    return { StatusCode: 403, Username: user.username, Email: user.email, RoleName: user.roleName, Message };
   }
 
   // password_hash must hold a bcrypt hash (generate with
@@ -67,9 +71,9 @@ async function loginAsAdmin(usernameOrEmail, password) {
   return loginByRole(usernameOrEmail, password, "Admin");
 }
 
-/** One login for every role: username/email + password only, no role picked in the UI. */
+/** POST /auth/login: SuperAdmin and Admin only, no role picked in the UI. Doctors, pharmacists and patients use their own /…-auth/login. */
 async function loginAnyRole(usernameOrEmail, password) {
-  return loginByRole(usernameOrEmail, password);
+  return loginByRole(usernameOrEmail, password, ["SuperAdmin", "Admin"]);
 }
 
 module.exports = { loginWithUsernameOrEmail, loginAsAdmin, loginAnyRole };

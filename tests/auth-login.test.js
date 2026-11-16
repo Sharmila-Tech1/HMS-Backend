@@ -14,8 +14,16 @@ const account = (roleName, extra = {}) => ({
 const dbReturns = (...rows) => jest.spyOn(sequelize, "query").mockResolvedValue(rows);
 const login = (path, body = { usernameOrEmail: "ravi", password: "Secret@123" }) => request(app).post(`/api/v1/auth/${path}`).send(body);
 
-describe("POST /auth/login (no role picker)", () => {
-  it.each(["SuperAdmin", "Admin", "Doctor", "Pharmacist", "Patient"])("logs a %s in and returns their role + a token for that role", async (role) => {
+describe("POST /auth/login (SuperAdmin and Admin only)", () => {
+  it.each(["Doctor", "Pharmacist", "Patient"])("refuses a %s: 403, no token (they use their own module login)", async (role) => {
+    dbReturns(account(role));
+    const res = await login("login");
+    expect(res.status).toBe(200); // outcome is data.StatusCode, like every login
+    expect(res.body.data).toMatchObject({ StatusCode: 403, RoleName: role, Message: "This login is for SuperAdmin and Admin accounts only. Use your own module's login." });
+    expect(res.body.data).not.toHaveProperty("token");
+  });
+
+  it.each(["SuperAdmin", "Admin"])("logs a %s in and returns their role + a token for that role", async (role) => {
     dbReturns(account(role));
     const res = await login("login");
     expect(res.status).toBe(200);
@@ -54,8 +62,8 @@ describe("POST /auth/login (no role picker)", () => {
     expect(res.body.data).not.toHaveProperty("token");
   });
 
-  it("a user with two roles gets the first active one", async () => {
-    dbReturns({ ...account(null) }, account("Admin"), account("Doctor"));
+  it("a user with two roles gets their SuperAdmin/Admin role", async () => {
+    dbReturns({ ...account(null) }, account("Doctor"), account("Admin"));
     expect((await login("login")).body.data.RoleName).toBe("Admin");
   });
 
