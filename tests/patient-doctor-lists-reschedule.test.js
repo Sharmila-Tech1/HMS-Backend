@@ -135,4 +135,10 @@ describe("staff doctor GETs with the real usp_Doctor_GetAllDoctors columns", () 
     expect(all.status).toBe(200);
     expect(all.body.data.map((d) => d.doctorId)).toEqual([9, 8, 7]);
   });
+
+  it("doctors with no department yet give an empty dropdown, not an error", async () => {
+    sequelize.query.mockImplementation(async () => [row(7, "Radha", "Krishna", "X", { departmentId: null, departmentName: null })]);
+    const res = await get("/doctors/specializations");
+    expect([res.status, res.body.data]).toEqual([200, []]);
+  });
 });

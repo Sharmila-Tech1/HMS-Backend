@@ -105,8 +105,9 @@ const specializationOf = (row) => String(pick(row, ...SPECIALIZATION_KEYS) ?? ""
 
 async function doctorsWithSpecialization(loggedInUserId) {
   const doctors = await list(loggedInUserId);
+  // Only a missing column is an error; a doctor whose department is NULL (not assigned yet) just has no speciality.
   // If the procedure doesn't return the column, say so instead of quietly showing an empty dropdown.
-  if (doctors.length && doctors.every((d) => pick(d, ...SPECIALIZATION_KEYS) === undefined)) {
+  if (doctors.length && doctors.every((d) => !SPECIALIZATION_KEYS.some((k) => k in d))) {
     throw new ApiError(500, "usp_Doctor_GetAllDoctors returns no Specialization or DepartmentName column; ask the DB team to add it.");
   }
   return doctors;
