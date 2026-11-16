@@ -44,10 +44,10 @@ function cancel(userId, appointmentId) {
 }
 
 // Public booking from the landing page: no account needed. The procedure finds the patient by email, or phone + date of birth, or creates one, and checks the doctor's working days and OPD hours.
-function bookFromLandingPage({ fullName, email, phone, dateOfBirth, gender, doctorId, appointmentDateTime, reason }) {
+function bookFromLandingPage({ fullName, email, phone, dateOfBirth, gender, doctorId, appointmentDateTime, reason, departmentId = null }) {
   return first(runSp(
-    "EXEC dbo.sp_BookAppointmentFromLandingPage @FullName = :fullName, @Email = :email, @Phone = :phone, @DateOfBirth = :dateOfBirth, @Gender = :gender, @DoctorId = :doctorId, @AppointmentDateTime = :appointmentDateTime, @Reason = :reason",
-    { fullName, email, phone, dateOfBirth, gender, doctorId, appointmentDateTime, reason }
+    "EXEC dbo.sp_BookAppointmentFromLandingPage @FullName = :fullName, @Email = :email, @Phone = :phone, @DateOfBirth = :dateOfBirth, @Gender = :gender, @DoctorId = :doctorId, @AppointmentDateTime = :appointmentDateTime, @Reason = :reason, @DepartmentId = :departmentId",
+    { fullName, email, phone, dateOfBirth, gender, doctorId, appointmentDateTime, reason, departmentId }
   ));
 }
 

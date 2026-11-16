@@ -25,6 +25,7 @@ const bookSchema = slotSchema.keys({ appointmentType, departmentId });
 // existing patient by email, or by phone + date of birth.
 const { profileSchema } = require("../patient-profile/patient-profile.controller").schemas;
 const landingBookSchema = slotSchema.keys({
+  departmentId, // @DepartmentId of sp_BookAppointmentFromLandingPage (the chosen doctor's department)
   fullName: Joi.string().trim().max(150).required(), // landing-page SP takes one @FullName
   email: Joi.string().trim().lowercase().email().max(150).allow(null, "").empty("").default(null),
   phone: profileSchema.extract("phone"),

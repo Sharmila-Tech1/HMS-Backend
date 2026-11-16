@@ -162,8 +162,8 @@ describe("POST /api/v1/patient-appointments/book-from-landing (public)", () => {
     const [sql, { replacements }] = query.mock.calls[0];
     expect(sql).toMatch(/^EXEC dbo\.sp_BookAppointmentFromLandingPage /);
     expect([...sql.matchAll(/@(\w+)\s*=/g)].map((m) => m[1]))
-      .toEqual(["FullName", "Email", "Phone", "DateOfBirth", "Gender", "DoctorId", "AppointmentDateTime", "Reason"]);
-    expect(replacements).toEqual({ ...form, email: "daniel@gmail.com", appointmentDateTime: "2030-01-15T10:30:00" });
+      .toEqual(["FullName", "Email", "Phone", "DateOfBirth", "Gender", "DoctorId", "AppointmentDateTime", "Reason", "DepartmentId"]);
+    expect(replacements).toEqual({ ...form, email: "daniel@gmail.com", appointmentDateTime: "2030-01-15T10:30:00", departmentId: null });
   });
 
 
