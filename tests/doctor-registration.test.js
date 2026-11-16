@@ -10,7 +10,7 @@ const doctor = `Bearer ${signToken({ sub: 60, roleName: "Doctor" })}`;
 
 // Exactly what the Doctor Registration form collects.
 const form = {
-  firstName: "Radhakrishnan", lastName: "K", gender: "Male", specialization: "Cardiology", yearsOfExperience: 10,
+  firstName: "Radhakrishnan", lastName: "K", gender: "Male", departmentId: 3, yearsOfExperience: 10,
   qualificationDegree: "MBBS, MD (Medicine), DM (Cardiology)", phone: "9876543210", email: "Radha.K@LunarHospitals.in",
   consultationFee: 1000, opdCabin: "OPD Suite 201", dutyStatus: "On Duty",
   availableDays: ["Mon", "Tue", "Wed", "Thu", "Fri"], opdStartTime: "09:00", opdEndTime: "14:00",
@@ -18,14 +18,14 @@ const form = {
 };
 const { username, password, ...profile } = form;
 
-// Every shared parameter usp_RegisterDoctor / usp_Doctor_UpdateProfile / usp_Doctor_UpdateOwnProfile take, as the API sends them.
+// Every shared parameter sp_RegisterDoctor / usp_Doctor_UpdateProfile / usp_Doctor_UpdateOwnProfile take, as the API sends them.
 const dbProfile = {
   firstName: "Radhakrishnan", lastName: "K", gender: "Male", phone: "9876543210", email: "radha.k@lunarhospitals.in",
-  qualification: "MBBS, MD (Medicine), DM (Cardiology)", specialization: "Cardiology", yearsOfExperience: 10,
+  qualification: "MBBS, MD (Medicine), DM (Cardiology)", departmentId: 3, yearsOfExperience: 10,
   consultationFee: 1000, availableDays: "Mon,Tue,Wed,Thu,Fri", opdStartTime: "09:00", opdEndTime: "14:00",
-  opdCabin: "OPD Suite 201", dutyStatus: "On Duty", registrationNumber: "KMC/84210/2014",
+  opdCabin: "OPD Suite 201", dutyStatus: "On Duty", registrationNumber: "KMC/84210/2014", dateOfJoining: null, endOfWorkingDate: null, // the dates are only used by CreateProfile / UpdateProfile
 };
-const PARAMS = ["FirstName", "LastName", "Gender", "Phone", "Email", "Qualification", "Specialization", "YearsOfExperience",
+const PARAMS = ["FirstName", "LastName", "Gender", "Phone", "Email", "Qualification", "DepartmentId", "YearsOfExperience",
   "ConsultationFee", "AvailableDays", "OpdStartTime", "OpdEndTime", "OpdCabin", "DutyStatus", "RegistrationNumber"];
 const paramsOf = (sql) => [...sql.matchAll(/@(\w+)\s*=/g)].map((m) => m[1]);
 
@@ -38,13 +38,13 @@ describe("doctor registration (SuperAdmin) + doctor's own profile", () => {
   });
   afterEach(() => jest.restoreAllMocks());
 
-  it("registers account + profile with ONE usp_RegisterDoctor call and returns the DoctorId", async () => {
+  it("registers account + profile with ONE sp_RegisterDoctor call and returns the DoctorId", async () => {
     const res = await request(app).post("/api/v1/doctor-auth/register").set("Authorization", superAdmin).send(form);
 
     expect(res.status).toBe(201);
     expect(res.body.data).toMatchObject({ DoctorId: "12", UserId: "60", Username: "radhakrishnan.k" });
     expect(query).toHaveBeenCalledTimes(1);
-    expect(query.mock.calls[0][0]).toContain("EXEC dbo.usp_RegisterDoctor");
+    expect(query.mock.calls[0][0]).toContain("EXEC dbo.sp_RegisterDoctor");
     expect(paramsOf(query.mock.calls[0][0])).toEqual(["CreatedByUserId", "Username", "PasswordHash", "DoctorCode", ...PARAMS]);
     const { passwordHash, ...rest } = query.mock.calls[0][1].replacements;
     expect(rest).toEqual({ ...dbProfile, doctorCode: expect.stringMatching(/^DOC[0-9A-Z]+$/), username: "radhakrishnan.k", createdByUserId: 1 });
@@ -116,7 +116,7 @@ describe("SuperAdmin updates a doctor (PUT /doctor-profiles/:key)", () => {
     const res = await request(app).put("/api/v1/doctor-profiles/12").set("Authorization", superAdmin).send({ ...profile, dutyStatus: "Off Duty" });
     expect(res.status).toBe(200);
     expect(query.mock.calls[0][0]).toContain("EXEC dbo.usp_Doctor_GetProfile ");
-    expect(paramsOf(query.mock.calls[1][0])).toEqual(["LoggedInUserId", "DoctorId", "DoctorCode", ...PARAMS]);
+    expect(paramsOf(query.mock.calls[1][0])).toEqual(["LoggedInUserId", "DoctorId", "DoctorCode", ...PARAMS, "DateOfJoining", "EndOfWorkingDate"]);
     expect(query.mock.calls[1][1].replacements).toEqual({ ...dbProfile, dutyStatus: "Off Duty", loggedInUserId: 1, doctorId: 12, doctorCode: "DOC123" });
 
     query.mockClear();

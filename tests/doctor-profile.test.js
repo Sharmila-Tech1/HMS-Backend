@@ -151,7 +151,7 @@ describe("/api/v1/doctors (form dropdowns: speciality -> attending doctor)", () 
     expect((await request(app).get(`/api/v1/doctors?specialization=${"x".repeat(101)}`).set("Authorization", adminToken)).status).toBe(422);
     expect(query).not.toHaveBeenCalled();
   });
-  const form = { firstName: "Asha", gender: "Female", specialization: "Cardiology", yearsOfExperience: 5, qualificationDegree: "MBBS", phone: "9000011111", email: "a@x.com", consultationFee: 800, availableDays: ["Mon", "Tue"], dutyStatus: "On Duty" };
+  const form = { firstName: "Asha", gender: "Female", departmentId: 3, yearsOfExperience: 5, qualificationDegree: "MBBS", phone: "9000011111", email: "a@x.com", consultationFee: 800, availableDays: ["Mon", "Tue"], dutyStatus: "On Duty" };
 
   it("creates a profile for an existing doctor user with usp_Doctor_CreateProfile", async () => {
     query.mockResolvedValue([{ statusCode: 201, doctorId: "30", message: "Doctor profile created successfully." }]);
@@ -192,13 +192,13 @@ describe("department_name rename: works whatever the procedure calls it", () => 
     expect(withSpecialization({ DepartmentName: "Cardiology" })).toMatchObject({ Specialization: "Cardiology", DepartmentName: "Cardiology" });
   });
 
-  it("retries a write with @DepartmentName when the SP has no @Specialization parameter", async () => {
-    const { runProfileSp } = require("../src/modules/doctor-profiles/doctor-profile.service");
-    const q = jest.spyOn(db, "query")
-      .mockRejectedValueOnce(new Error("Procedure usp_Doctor_UpdateProfile has no parameter named @Specialization is not a parameter"))
-      .mockResolvedValueOnce([{ StatusCode: 200, Message: "ok" }]);
-    const rows = await runProfileSp("EXEC dbo.x @Specialization = :specialization", { specialization: "Cardiology" });
-    expect(rows[0].Message).toBe("ok");
-    expect(q.mock.calls[1][0]).toContain("@DepartmentName = :specialization");
+  it("GET /doctors/departments lists unique { DepartmentId, DepartmentName } A to Z", async () => {
+    jest.spyOn(db, "query").mockResolvedValue([
+      { StatusCode: 200, DoctorId: "3", DepartmentId: 2, DepartmentName: "Neurology" },
+      { StatusCode: 200, DoctorId: "5", DepartmentId: 1, DepartmentName: "Cardiology" },
+      { StatusCode: 200, DoctorId: "6", DepartmentId: 1, DepartmentName: "Cardiology" },
+    ]);
+    const res = await request(app).get("/api/v1/doctors/departments").set("Authorization", adminToken);
+    expect(res.body.data).toEqual([{ DepartmentId: 1, DepartmentName: "Cardiology" }, { DepartmentId: 2, DepartmentName: "Neurology" }]);
   });
 });

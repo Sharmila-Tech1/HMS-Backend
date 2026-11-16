@@ -2,6 +2,7 @@ const Joi = require("joi");
 const service = require("./doctor-registration.service");
 const { success } = require("../../utils/response");
 const { asyncHandler } = require("../../middleware/error.middleware");
+const { dateParam } = require("../../utils/date");
 const { createAccountSchema } = require("../accounts/accounts.controller").schemas;
 
 const optional = (schema) => schema.allow(null, "").empty("").default(null);
@@ -13,7 +14,7 @@ const profileFields = {
   firstName: Joi.string().trim().max(50).required(),
   lastName: optional(Joi.string().trim().max(50)),
   gender: Joi.string().valid("Male", "Female", "Other").required(),
-  specialization: Joi.string().trim().max(100).required(),
+  departmentId: Joi.number().integer().positive().required(), // the doctor's department (@DepartmentId; was the specialization text)
   yearsOfExperience: Joi.number().integer().min(0).max(70).required(),
   qualificationDegree: Joi.string().trim().max(255).required(),
   phone: Joi.string().trim().max(20).required(),
@@ -25,6 +26,8 @@ const profileFields = {
   opdCabin: optional(Joi.string().trim().max(50)),
   dutyStatus: optional(Joi.string().valid("On Duty", "Available", "In Surgery", "Off Duty")), // the Doctors table only accepts these
   registrationNumber: optional(Joi.string().trim().max(50)),
+  dateOfJoining: optional(dateParam), // DD/MM/YYYY or YYYY-MM-DD; only usp_Doctor_CreateProfile / UpdateProfile take it
+  endOfWorkingDate: optional(dateParam), // same
   doctorCode: optional(Joi.string().trim().max(50)), // generated on registration when omitted; kept as-is on update when omitted
 };
 

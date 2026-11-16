@@ -25,6 +25,7 @@ router.delete("/:key", requireTokenRole("SuperAdmin"), validKey, controller.remo
 const lookupRouter = Router();
 lookupRouter.use(requireTokenRole("SuperAdmin", "Admin", "Patient")); // booking dropdowns
 lookupRouter.get("/specializations", controller.specializations);
+lookupRouter.get("/departments", controller.departments); // [{ DepartmentId, DepartmentName }] for departmentId in forms
 lookupRouter.get("/", validate(controller.schemas.doctorsQuerySchema, { source: "query" }), controller.doctorsBySpecialization);
 
 module.exports = { router, lookupRouter };

@@ -3,9 +3,9 @@ const { hashPassword } = require("../../utils/password");
 const { ApiError } = require("../../middleware/error.middleware");
 const doctorProfile = require("../doctor-profiles/doctor-profile.service");
 
-const { pick, PROFILE_PARAMS, runProfileSp, withSpecialization } = doctorProfile;
+const { pick, PROFILE_PARAMS, withSpecialization } = doctorProfile;
 
-// SuperAdmin registers a doctor: usp_RegisterDoctor creates the login account and the profile together
+// SuperAdmin registers a doctor: sp_RegisterDoctor creates the login account and the profile together
 // (one call, the procedure's own transaction). The frontend needs the DoctorId (availability, appointments);
 // if the result row doesn't carry it, it's looked up in the doctor list.
 // The doctor code is generated like the patient MRN ("DOC" + base-36 millisecond timestamp) unless the form sends one.
@@ -13,8 +13,8 @@ const { pick, PROFILE_PARAMS, runProfileSp, withSpecialization } = doctorProfile
 const newDoctorCode = () => `DOC${Date.now().toString(36).toUpperCase()}`;
 
 async function register(superAdminId, { username, password, ...profile }) {
-  const [row = {}] = await runProfileSp(
-    `EXEC dbo.usp_RegisterDoctor @CreatedByUserId = :createdByUserId, @Username = :username, @PasswordHash = :passwordHash, @DoctorCode = :doctorCode, ${PROFILE_PARAMS}`,
+  const [row = {}] = await runSp(
+    `EXEC dbo.sp_RegisterDoctor @CreatedByUserId = :createdByUserId, @Username = :username, @PasswordHash = :passwordHash, @DoctorCode = :doctorCode, ${PROFILE_PARAMS}`,
     { ...profile, doctorCode: profile.doctorCode ?? newDoctorCode(), username, passwordHash: await hashPassword(password), createdByUserId: superAdminId }
   );
   let doctorId = pick(row, "DoctorId", "doctor_id");
@@ -35,7 +35,7 @@ async function getOwn(userId) {
 }
 
 async function updateOwn(userId, profile) {
-  const [row] = await runProfileSp(
+  const [row] = await runSp(
     `EXEC dbo.usp_Doctor_UpdateOwnProfile @UserId = :userId, ${PROFILE_PARAMS}`,
     { ...profile, userId }
   );

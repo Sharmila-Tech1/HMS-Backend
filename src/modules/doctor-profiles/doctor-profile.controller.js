@@ -43,12 +43,17 @@ const specializations = asyncHandler(async (req, res) => {
   return success(res, { data, message: `${data.length} specialization(s) found.` });
 });
 
+const departments = asyncHandler(async (req, res) => {
+  const data = await service.departments(req.user.id);
+  return success(res, { data, message: `${data.length} department(s) found.` });
+});
+
 const doctorsBySpecialization = asyncHandler(async (req, res) => {
   const { data, meta } = paginate(await service.bySpecialization(req.user.id, req.query.specialization), req.query);
   return success(res, { data, meta, message: `${meta.total} doctor(s) found.` });
 });
 
 module.exports = {
-  list, getOne, create, update, remove, specializations, doctorsBySpecialization,
+  list, getOne, create, update, remove, specializations, departments, doctorsBySpecialization,
   schemas: { profileSchema, updateSchema: profileSchema, createSchema, doctorsQuerySchema },
 };

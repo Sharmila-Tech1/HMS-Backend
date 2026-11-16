@@ -5,27 +5,12 @@ const { groupDoctors } = require("../doctor-availability/doctor-availability.ser
 // usp_RegisterDoctor, usp_Doctor_UpdateProfile and usp_Doctor_UpdateOwnProfile all take these
 // (the first two also take @DoctorCode, passed separately). The API field qualificationDegree is sent as @Qualification.
 const PROFILE_PARAMS = `@FirstName = :firstName, @LastName = :lastName, @Gender = :gender, @Phone = :phone,
-  @Email = :email, @Qualification = :qualification, @Specialization = :specialization,
+  @Email = :email, @Qualification = :qualification, @DepartmentId = :departmentId,
   @YearsOfExperience = :yearsOfExperience, @ConsultationFee = :consultationFee, @AvailableDays = :availableDays,
   @OpdStartTime = :opdStartTime, @OpdEndTime = :opdEndTime, @OpdCabin = :opdCabin, @DutyStatus = :dutyStatus,
   @RegistrationNumber = :registrationNumber`;
-
-// The Doctors column was renamed to department_name. Until the procedures' exact names are fixed here, a write that fails
-// because the procedure has no @Specialization parameter is retried with @DepartmentName, then @Department.
-// ponytail: remove this retry once the DB team confirms the parameter name; use that name in PROFILE_PARAMS instead.
-const DEPT_PARAMS = ["@DepartmentName", "@department_name", "@Department"];
-async function runProfileSp(sql, replacements) {
-  try {
-    return await runSp(sql, replacements);
-  } catch (e) {
-    if (!/not a parameter|@Specialization/i.test(e.message || "")) throw e;
-    let last = e;
-    for (const name of DEPT_PARAMS) {
-      try { return await runSp(sql.replace("@Specialization", name), replacements); } catch (e2) { last = e2; }
-    }
-    throw last;
-  }
-}
+// usp_Doctor_CreateProfile and usp_Doctor_UpdateProfile also take the joining / last working dates.
+const STAFF_DATES = "@DateOfJoining = :dateOfJoining, @EndOfWorkingDate = :endOfWorkingDate";
 
 const pick = (row, ...keys) => keys.map((k) => row?.[k]).find((v) => v !== undefined && v !== null);
 
@@ -82,8 +67,8 @@ async function update(loggedInUserId, lookup, profile) {
   const doctorId = await resolveDoctorId(loggedInUserId, lookup);
   // The procedure raises "Doctor not found." for an unknown id. The profile is read only to keep the current code.
   const doctorCode = profile.doctorCode ?? pick(await profileRow(loggedInUserId, doctorId), "DoctorCode", "doctorCode", "doctor_code") ?? null;
-  const [row] = await runProfileSp(
-    `EXEC dbo.usp_Doctor_UpdateProfile @LoggedInUserId = :loggedInUserId, @DoctorId = :doctorId, @DoctorCode = :doctorCode, ${PROFILE_PARAMS}`,
+  const [row] = await runSp(
+    `EXEC dbo.usp_Doctor_UpdateProfile @LoggedInUserId = :loggedInUserId, @DoctorId = :doctorId, @DoctorCode = :doctorCode, ${PROFILE_PARAMS}, ${STAFF_DATES}`,
     { ...profile, loggedInUserId, doctorId, doctorCode }
   );
   return row;
@@ -95,8 +80,8 @@ const newDoctorCode = () => `DOC${Date.now().toString(36).toUpperCase()}`;
 async function create(loggedInUserId, { userId, username, ...profile }) {
   const id = userId ?? (await require("../accounts/accounts.service").userIdByUsername(username));
   if (!id) throw new ApiError(404, "User not found.");
-  const [row] = await runProfileSp(
-    `EXEC dbo.usp_Doctor_CreateProfile @LoggedInUserId = :loggedInUserId, @UserId = :userId, @DoctorCode = :doctorCode, ${PROFILE_PARAMS}`,
+  const [row] = await runSp(
+    `EXEC dbo.usp_Doctor_CreateProfile @LoggedInUserId = :loggedInUserId, @UserId = :userId, @DoctorCode = :doctorCode, ${PROFILE_PARAMS}, ${STAFF_DATES}`,
     { ...profile, loggedInUserId, userId: id, doctorCode: profile.doctorCode ?? newDoctorCode() }
   );
   return row;
@@ -137,6 +122,17 @@ async function specializations(loggedInUserId) {
   return [...unique.values()].sort((a, b) => a.localeCompare(b));
 }
 
+// Departments with their ids, for the registration / booking forms: [{ DepartmentId, DepartmentName }], A to Z.
+// ponytail: only departments that already have a doctor; ask the DB team for a departments list procedure for empty ones.
+async function departments(loggedInUserId) {
+  const unique = new Map();
+  for (const d of await doctorsWithSpecialization(loggedInUserId)) {
+    const id = pick(d, "DepartmentId", "departmentId", "department_id");
+    if (id !== undefined && !unique.has(Number(id))) unique.set(Number(id), { DepartmentId: Number(id), DepartmentName: specializationOf(d) });
+  }
+  return [...unique.values()].sort((a, b) => a.DepartmentName.localeCompare(b.DepartmentName));
+}
+
 // Doctors of one specialization (case-insensitive), newest first like the main list. No filter = every doctor.
 async function bySpecialization(loggedInUserId, specialization) {
   const doctors = await doctorsWithSpecialization(loggedInUserId);
@@ -145,4 +141,4 @@ async function bySpecialization(loggedInUserId, specialization) {
   return doctors.filter((d) => specializationOf(d).toLowerCase() === wanted);
 }
 
-module.exports = { runProfileSp, withSpecialization, specializations, bySpecialization, list, getOne, create, update, remove, pick, PROFILE_PARAMS };
+module.exports = { withSpecialization, departments, specializations, bySpecialization, list, getOne, create, update, remove, pick, PROFILE_PARAMS };
