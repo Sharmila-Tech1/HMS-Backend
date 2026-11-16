@@ -141,4 +141,20 @@ async function bySpecialization(loggedInUserId, specialization) {
   return doctors.filter((d) => specializationOf(d).toLowerCase() === wanted);
 }
 
-module.exports = { withSpecialization, departments, specializations, bySpecialization, list, getOne, create, update, remove, pick, PROFILE_PARAMS };
+// What a patient (or the public) may see of a doctor: no email, phone, username, user id or registration number.
+// Column names are matched ignoring case (the procedure returns camelCase), and sent out as PascalCase.
+const PATIENT_FIELDS = ["DoctorId", "DoctorCode", "FirstName", "LastName", "Gender", "Qualification", "DepartmentId", "YearsOfExperience",
+  "ConsultationFee", "AvailableDays", "OpdStartTime", "OpdEndTime", "OpdCabin", "DutyStatus", "availability"];
+const ci = (row, name) => row[Object.keys(row).find((k) => k.toLowerCase() === name.toLowerCase())];
+function patientView(doctor) {
+  const out = {};
+  for (const f of PATIENT_FIELDS) {
+    const v = ci(doctor, f === "DoctorId" ? "doctorId" : f);
+    if (v !== undefined) out[f] = v;
+  }
+  if (out.DoctorId === undefined) out.DoctorId = pick(doctor, ...ID_KEYS);
+  out.Specialization = pick(doctor, ...SPECIALIZATION_KEYS) ?? null;
+  return out;
+}
+
+module.exports = { patientView, withSpecialization, departments, specializations, bySpecialization, list, getOne, create, update, remove, pick, PROFILE_PARAMS };

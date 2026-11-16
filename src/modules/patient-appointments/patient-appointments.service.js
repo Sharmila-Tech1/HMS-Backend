@@ -2,6 +2,7 @@ const { runSp } = require("../../utils/sp");
 const { ApiError } = require("../../middleware/error.middleware");
 const config = require("../../config/env");
 const availability = require("../doctor-availability/doctor-availability.service");
+const doctorProfiles = require("../doctor-profiles/doctor-profile.service");
 
 // The HIMS procedures, used as they are, keyed by the signed-in patient's user id:
 //   sp_BookAppointment @UserId, @DoctorId, @AppointmentDateTime, @AppointmentType, @Reason
@@ -73,20 +74,18 @@ async function reschedule(userId, appointmentId, newAppointmentDateTime) {
   return { AppointmentId: Number(appointmentId), AppointmentDateTime: newAppointmentDateTime, Status: "Rescheduled", Message: message };
 }
 
-// Public landing-page list: only id, name and speciality of active doctors, newest first. Read from the doctors view because
-// usp_Doctor_GetAllDoctors needs a signed-in staff user. Nothing else (email, phone, fees, login) is ever copied out.
-const DEPT_KEYS = ["Specialization", "DepartmentName", "department_name", "Department"];
-const pickFirst = (row, keys) => keys.map((k) => row[k]).find((v) => v !== undefined && v !== null);
+// Public landing-page list: only id, name and speciality of active doctors, newest first. usp_Doctor_GetAllDoctors needs a staff
+// user, so it runs as SERVICE_USER_ID; nothing else (email, phone, fees, login) is ever copied out.
 async function landingDoctors(specialization) {
-  const rows = await runSp("SELECT * FROM dbo.vw_Doctors");
+  if (!config.serviceUserId) throw new ApiError(500, "Set SERVICE_USER_ID in .env (an Admin user id) to serve the landing-page doctor list.");
+  const rows = await doctorProfiles.list(config.serviceUserId);
   const wanted = (specialization || "").trim().toLowerCase();
   return rows
-    .filter((r) => r.IsActive === undefined || r.IsActive === null || Boolean(r.IsActive))
-    .map((r) => ({
-      DoctorId: Number(r.DoctorId ?? r.Id ?? r.id),
-      DoctorName: String(r.DoctorName ?? [r.FirstName, r.LastName].filter(Boolean).join(" ")).trim(),
-      Specialization: pickFirst(r, DEPT_KEYS) ?? null,
-    }))
+    .map((r) => {
+      const v = doctorProfiles.patientView(r);
+      const name = r.fullName ?? r.DoctorName ?? [v.FirstName, v.LastName].filter(Boolean).join(" ");
+      return { DoctorId: Number(v.DoctorId), DoctorName: String(name).trim(), Specialization: v.Specialization };
+    })
     .filter((d) => !wanted || wanted === "all" || String(d.Specialization ?? "").trim().toLowerCase() === wanted)
     .sort((a, b) => b.DoctorId - a.DoctorId);
 }

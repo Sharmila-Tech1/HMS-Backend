@@ -1,6 +1,7 @@
 const Joi = require("joi");
 const service = require("./patient-appointments.service");
 const doctorProfiles = require("../doctor-profiles/doctor-profile.service");
+const config = require("../../config/env");
 const { paginate } = require("../../utils/paginate");
 const { success } = require("../../utils/response");
 const { asyncHandler } = require("../../middleware/error.middleware");
@@ -62,20 +63,20 @@ const reschedule = asyncHandler(async (req, res) => {
   return success(res, { data, message: data.Message });
 });
 
-// Patients never see a doctor's email, phone, username, user id or registration number.
-const PRIVATE_DOCTOR_FIELDS = /^(email|phone|username|user_?id|registration_?number)$/i;
-const forPatient = (doctor) => Object.fromEntries(Object.entries(doctor).filter(([k]) => !PRIVATE_DOCTOR_FIELDS.test(k)));
+// usp_Doctor_GetAllDoctors only answers staff, so the doctor lists run as the configured staff user (SERVICE_USER_ID).
+// Patients only get doctorProfiles.patientView(): never the doctor's email, phone, username, user id or registration number.
+const asker = (req) => config.serviceUserId ?? req.user.id;
 const isAll = (s) => !s || s.toLowerCase() === "all";
 
 const doctorSpecializations = asyncHandler(async (req, res) => {
-  const data = await doctorProfiles.specializations(req.user.id);
+  const data = await doctorProfiles.specializations(asker(req));
   return success(res, { data, message: `${data.length} specialization(s) found.` });
 });
 
 const doctors = asyncHandler(async (req, res) => {
   const { specialization } = req.query;
-  const all = await doctorProfiles.bySpecialization(req.user.id, isAll(specialization) ? null : specialization);
-  const { data, meta } = paginate(all.map(forPatient), req.query);
+  const all = await doctorProfiles.bySpecialization(asker(req), isAll(specialization) ? null : specialization);
+  const { data, meta } = paginate(all.map(doctorProfiles.patientView), req.query);
   return success(res, { data, meta, message: `${meta.total} doctor(s) found.` });
 });
 

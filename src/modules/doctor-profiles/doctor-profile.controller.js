@@ -4,6 +4,7 @@ const { listPage, paginate, PAGE_KEYS } = require("../../utils/paginate");
 const { success } = require("../../utils/response");
 const { asyncHandler } = require("../../middleware/error.middleware");
 const { byIdOrUsername } = require("../../utils/lookup");
+const config = require("../../config/env");
 
 // Same fields and rules as the registration form (usp_Doctor_UpdateProfile takes every one of them).
 const { profileSchema, toDb } = require("../doctor-registration/doctor-registration.controller").schemas;
@@ -38,18 +39,22 @@ const remove = asyncHandler(async (req, res) => {
 // Form dropdowns: Department / Speciality, then Attending Doctor for the chosen speciality.
 const doctorsQuerySchema = Joi.object({ specialization: Joi.string().trim().max(100), ...PAGE_KEYS });
 
+// Patients may call the dropdown lookups, but the doctor procedure only answers staff: it runs as the configured staff user.
+const asker = (req) => (req.user.roleName === "Patient" ? config.serviceUserId ?? req.user.id : req.user.id);
+
 const specializations = asyncHandler(async (req, res) => {
-  const data = await service.specializations(req.user.id);
+  const data = await service.specializations(asker(req));
   return success(res, { data, message: `${data.length} specialization(s) found.` });
 });
 
 const departments = asyncHandler(async (req, res) => {
-  const data = await service.departments(req.user.id);
+  const data = await service.departments(asker(req));
   return success(res, { data, message: `${data.length} department(s) found.` });
 });
 
 const doctorsBySpecialization = asyncHandler(async (req, res) => {
-  const { data, meta } = paginate(await service.bySpecialization(req.user.id, req.query.specialization), req.query);
+  const found = await service.bySpecialization(asker(req), req.query.specialization);
+  const { data, meta } = paginate(req.user.roleName === "Patient" ? found.map(service.patientView) : found, req.query);
   return success(res, { data, meta, message: `${meta.total} doctor(s) found.` });
 });
 

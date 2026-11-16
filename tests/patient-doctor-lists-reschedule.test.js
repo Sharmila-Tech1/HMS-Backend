@@ -1,3 +1,4 @@
+process.env.SERVICE_USER_ID = "2"; // staff user the doctor lists run as
 const request = require("supertest");
 const { sequelize } = require("../src/config/database");
 const { signToken } = require("../src/utils/jwt");
@@ -8,11 +9,15 @@ const admin = `Bearer ${signToken({ sub: 2, roleName: "Admin" })}`;
 const API = "/api/v1/patient-appointments";
 const future = "2099-01-05T10:00";
 
-const doctorRows = [
-  { DoctorId: 7, FirstName: "Radha", LastName: "Krishna", Specialization: "Cardiology", Email: "r@x.com", Phone: "999", Username: "radha", UserId: 5, RegistrationNumber: "R1", ConsultationFee: 1000 },
-  { DoctorId: 9, FirstName: "Arjun", LastName: "Rao", Specialization: "Neurology", Email: "a@x.com", Phone: "888", Username: "arjun", UserId: 6, RegistrationNumber: "R2", ConsultationFee: 900 },
-  { DoctorId: 8, FirstName: "Sita", LastName: "Devi", Specialization: "Cardiology ", Email: "s@x.com", Phone: "777", Username: "sita", UserId: 7, RegistrationNumber: "R3", ConsultationFee: 800 },
-];
+// The real column set of usp_Doctor_GetAllDoctors (camelCase, department instead of specialization).
+const row = (doctorId, firstName, lastName, departmentName, extra = {}) => ({
+  doctorId, id: doctorId, userId: doctorId + 100, username: `u${doctorId}`, doctorCode: `DOC-${doctorId}`, firstName, lastName,
+  fullName: `${firstName} ${lastName}`, gender: "Female", email: `${firstName}@x.com`, phone: "999", departmentId: departmentName.startsWith("Neuro") ? 2 : 1,
+  departmentName, qualification: "MBBS", yearsOfExperience: 5, consultationFee: 1000, registrationNumber: `R${doctorId}`,
+  dateOfJoining: null, endOfWorkingDate: null, employmentStatus: "Active", opdCabin: "C1", availableDays: "Mon,Tue", opdStartTime: "09:00",
+  opdEndTime: "14:00", dutyStatus: "On Duty", isActive: true, ...extra,
+});
+const doctorRows = [row(7, "Radha", "Krishna", "Cardiology"), row(9, "Arjun", "Rao", "Neurology"), row(8, "Sita", "Devi", "Cardiology ")];
 let appts, slots, calls;
 beforeEach(() => {
   appts = [{ AppointmentId: 81, DoctorId: 28, Status: "Scheduled" }];
@@ -20,7 +25,6 @@ beforeEach(() => {
   calls = [];
   jest.spyOn(sequelize, "query").mockImplementation(async (sql) => {
     calls.push(sql);
-    if (sql.includes("vw_Doctors")) return doctorRows.map((r) => ({ ...r, DoctorName: `${r.FirstName} ${r.LastName}`, IsActive: 1 }));
     if (sql.includes("usp_Doctor_GetAllDoctors")) return doctorRows;
     if (sql.includes("sp_GetPatientAppointments")) return appts;
     if (sql.includes("GetSlots")) return slots;
@@ -60,9 +64,11 @@ describe("Patient doctor list APIs", () => {
     const all = await request(app).get(`${API}/doctors?page=1`).set("Authorization", patient);
     expect(all.status).toBe(200);
     expect(all.body.meta).toEqual({ total: 3, page: 1, pageSize: 10, totalPages: 1 });
-    expect(all.body.data[0]).toMatchObject({ DoctorId: 9, ConsultationFee: 900 });
+    expect(all.body.data[0]).toMatchObject({ DoctorId: 9, FirstName: "Arjun", Specialization: "Neurology", DepartmentId: 2, ConsultationFee: 1000, OpdStartTime: "09:00" });
+    expect(sequelize.query.mock.calls.at(-1)[0]).toContain("usp_Doctor_GetAllDoctors");
+    expect(sequelize.query.mock.calls.at(-1)[1].replacements.loggedInUserId).toBe(2);
     for (const d of all.body.data) expect(Object.keys(d)).not.toEqual(expect.arrayContaining(["Email"]));
-    expect(JSON.stringify(all.body.data)).not.toMatch(/Email|Phone|Username|UserId|RegistrationNumber/);
+    expect(JSON.stringify(all.body.data)).not.toMatch(/email|phone|username|userId|registrationNumber/i);
     const one = await request(app).get(`${API}/doctors?specialization=cardiology&page=1`).set("Authorization", patient);
     expect(one.body.data.map((d) => d.DoctorId)).toEqual([8, 7]);
     expect((await request(app).get(`${API}/doctors?specialization=All`).set("Authorization", patient)).body.meta.total).toBe(3);
@@ -114,5 +120,19 @@ describe("PATCH /patient-appointments/:id/reschedule", () => {
   it("403 for an Admin token, 401 without a token", async () => {
     expect((await go(81, undefined, admin)).status).toBe(403);
     expect((await request(app).patch(`${API}/81/reschedule`).send({ newAppointmentDateTime: future })).status).toBe(401);
+  });
+});
+
+describe("staff doctor GETs with the real usp_Doctor_GetAllDoctors columns", () => {
+  const get = (url) => request(app).get(`/api/v1${url}`).set("Authorization", admin);
+  it("specializations, departments, doctors by speciality and the doctor list all work", async () => {
+    expect((await get("/doctors/specializations")).body.data).toEqual(["Cardiology", "Neurology"]);
+    expect((await get("/doctors/departments")).body.data).toEqual([{ DepartmentId: 1, DepartmentName: "Cardiology" }, { DepartmentId: 2, DepartmentName: "Neurology" }]);
+    const by = await get("/doctors?specialization=cardiology");
+    expect(by.body.data.map((d) => d.doctorId)).toEqual([8, 7]);
+    expect(by.body.data[0]).toMatchObject({ Specialization: "Cardiology ", departmentName: "Cardiology " });
+    const all = await get("/doctor-profiles");
+    expect(all.status).toBe(200);
+    expect(all.body.data.map((d) => d.doctorId)).toEqual([9, 8, 7]);
   });
 });
