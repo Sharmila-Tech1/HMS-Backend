@@ -130,7 +130,8 @@ describe("staff doctor GETs with the real usp_Doctor_GetAllDoctors columns", () 
     expect((await get("/doctors/departments")).body.data).toEqual([{ DepartmentId: 1, DepartmentName: "Cardiology" }, { DepartmentId: 2, DepartmentName: "Neurology" }]);
     const by = await get("/doctors?specialization=cardiology");
     expect(by.body.data.map((d) => d.doctorId)).toEqual([8, 7]);
-    expect(by.body.data[0]).toMatchObject({ Specialization: "Cardiology ", departmentName: "Cardiology " });
+    expect(by.body.data[0].Specialization).toBeUndefined();
+    expect(by.body.data[0]).toMatchObject({ departmentName: "Cardiology " });
     const all = await get("/doctor-profiles");
     expect(all.status).toBe(200);
     expect(all.body.data.map((d) => d.doctorId)).toEqual([9, 8, 7]);

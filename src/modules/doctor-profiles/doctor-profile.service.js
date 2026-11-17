@@ -14,13 +14,6 @@ const STAFF_DATES = "@DateOfJoining = :dateOfJoining, @EndOfWorkingDate = :endOf
 
 const pick = (row, ...keys) => keys.map((k) => row?.[k]).find((v) => v !== undefined && v !== null);
 
-// Whatever the procedure calls the department column, the API always also returns it as "Specialization" (and "DepartmentName").
-const DEPT_KEYS = ["Specialization", "specialization", "DepartmentName", "department_name", "Department", "departmentName"];
-function withSpecialization(row) {
-  if (!row || typeof row !== "object") return row;
-  const v = pick(row, ...DEPT_KEYS);
-  return v === undefined ? row : { ...row, Specialization: v, DepartmentName: v };
-}
 
 // usp_Doctor_GetAllDoctors takes @LoggedInUserId (Admin and SuperAdmin can list doctors). Each doctor comes back once,
 // with their slots under "availability" (see groupDoctors). Newest doctor first (highest id), before paging.
@@ -29,7 +22,7 @@ const ID_KEYS = ["DoctorId", "doctorId", "Id", "id"];
 const doctorId = (row) => Number(pick(row, ...ID_KEYS));
 async function list(loggedInUserId, options = {}) {
   const rows = await runSp("EXEC dbo.usp_Doctor_GetAllDoctors @LoggedInUserId = :loggedInUserId", { loggedInUserId }, options);
-  return groupDoctors(rows).map(withSpecialization).sort((a, b) => doctorId(b) - doctorId(a));
+  return groupDoctors(rows).sort((a, b) => doctorId(b) - doctorId(a));
 }
 
 // :key is a DoctorId or a username. No procedure looks a doctor up by username, so a username is matched against
@@ -56,7 +49,7 @@ async function profileRow(loggedInUserId, doctorId) {
     { loggedInUserId, doctorId }
   );
   if (!profile) throw new ApiError(404, "Doctor not found.");
-  return withSpecialization(profile);
+  return profile;
 }
 
 const getOne = async (loggedInUserId, lookup) => profileRow(loggedInUserId, await resolveDoctorId(loggedInUserId, lookup));
@@ -158,4 +151,4 @@ function patientView(doctor) {
   return out;
 }
 
-module.exports = { patientView, withSpecialization, departments, specializations, bySpecialization, list, getOne, create, update, remove, pick, PROFILE_PARAMS };
+module.exports = { patientView, departments, specializations, bySpecialization, list, getOne, create, update, remove, pick, PROFILE_PARAMS };

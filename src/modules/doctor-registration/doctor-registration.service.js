@@ -3,7 +3,7 @@ const { hashPassword } = require("../../utils/password");
 const { ApiError } = require("../../middleware/error.middleware");
 const doctorProfile = require("../doctor-profiles/doctor-profile.service");
 
-const { pick, PROFILE_PARAMS, withSpecialization } = doctorProfile;
+const { pick, PROFILE_PARAMS } = doctorProfile;
 
 // SuperAdmin registers a doctor: sp_RegisterDoctor creates the login account and the profile together
 // (one call, the procedure's own transaction). The frontend needs the DoctorId (availability, appointments);
@@ -31,7 +31,7 @@ async function register(superAdminId, { username, password, ...profile }) {
 async function getOwn(userId) {
   const [row] = await runSp("EXEC dbo.usp_Doctor_GetProfileByUserId @UserId = :userId", { userId });
   if (!row) throw new ApiError(404, "Doctor profile not found.");
-  return withSpecialization(row);
+  return row;
 }
 
 async function updateOwn(userId, profile) {

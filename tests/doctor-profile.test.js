@@ -187,11 +187,6 @@ describe("department_name rename: works whatever the procedure calls it", () => 
   const { sequelize: db } = require("../src/config/database");
   afterEach(() => jest.restoreAllMocks());
 
-  it("returns Specialization and DepartmentName on a doctor row, even if the SP only has DepartmentName", () => {
-    const { withSpecialization } = require("../src/modules/doctor-profiles/doctor-profile.service");
-    expect(withSpecialization({ DepartmentName: "Cardiology" })).toMatchObject({ Specialization: "Cardiology", DepartmentName: "Cardiology" });
-  });
-
   it("GET /doctors/departments lists unique { DepartmentId, DepartmentName } A to Z", async () => {
     jest.spyOn(db, "query").mockResolvedValue([
       { StatusCode: 200, DoctorId: "3", DepartmentId: 2, DepartmentName: "Neurology" },
