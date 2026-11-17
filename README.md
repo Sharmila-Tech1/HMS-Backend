@@ -60,11 +60,11 @@ Send `Authorization: Bearer <token>` on every route except logins, patient regis
 | GET | `/doctor-profiles` | Admin, SuperAdmin | sp_Doctor_GetAllDoctors |
 | GET / PUT / DELETE | `/doctor-profiles/:key` | SuperAdmin | sp_Doctor_GetProfile / UpdateProfile / DeleteProfile |
 | GET / PUT | `/doctor-profile` | Doctor | own profile: sp_GetDoctorProfileByUserId / sp_UpdateDoctorOwnProfile |
-| GET | `/patient-appointments/landing-doctors[?specialization=]` | public | vw_Doctors (id, name, speciality only) |
-| GET | `/patient-appointments/doctors/specializations` | Patient | usp_Doctor_GetAllDoctors |
-| GET | `/patient-appointments/doctors?specialization=&page=&pageSize=` | Patient | usp_Doctor_GetAllDoctors (10 per page, no email/phone/login fields) |
+| GET | `/patient-appointments/landing-doctors[?departmentId=]` | public | vw_Doctors (id, name, department only) |
+| GET | `/patient-appointments/doctors/departments` | Patient | usp_Doctor_GetAllDoctors |
+| GET | `/patient-appointments/doctors?departmentId=&page=&pageSize=` | Patient | usp_Doctor_GetAllDoctors (10 per page, no email/phone/login fields) |
 | PATCH | `/patient-appointments/:id/reschedule` | Patient | sp_RescheduleAppointment (own appointment, free slot; set RESCHEDULE_SERVICE_USER_ID in .env) |
-| GET | `/doctors/specializations`, `/doctors?specialization=` | SuperAdmin, Admin, Patient | usp_Doctor_GetAllDoctors |
+| GET | `/doctors/departments`, `/doctors?departmentId=` | SuperAdmin, Admin, Patient | usp_Doctor_GetAllDoctors |
 | GET | `/doctor-availability/:doctorId/slots?date=` | any signed-in user | usp_DoctorAvailability_GetSlots |
 | POST | `/admin/appointments` | Admin | sp_BookAppointment (patient's UserId) |
 | GET | `/doctor-availability/:doctorId` | any signed-in user | sp_GetDoctorAvailability |

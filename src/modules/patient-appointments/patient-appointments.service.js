@@ -88,19 +88,17 @@ async function reschedule(userId, appointmentId, newAppointmentDateTime) {
   return { AppointmentId: Number(appointmentId), AppointmentDateTime: newAppointmentDateTime, Status: "Rescheduled", Message: message };
 }
 
-// Public landing-page list: only id, name and speciality of active doctors, newest first. usp_Doctor_GetAllDoctors needs a staff
+// Public landing-page list: only id, name and department of active doctors, newest first. usp_Doctor_GetAllDoctors needs a staff
 // user, so it runs as SERVICE_USER_ID; nothing else (email, phone, fees, login) is ever copied out.
-async function landingDoctors(specialization) {
+async function landingDoctors(departmentId) {
   if (!config.serviceUserId) throw new ApiError(500, "Set SERVICE_USER_ID in .env (an Admin user id) to serve the landing-page doctor list.");
-  const rows = await doctorProfiles.list(config.serviceUserId);
-  const wanted = (specialization || "").trim().toLowerCase();
+  const rows = await doctorProfiles.byDepartment(config.serviceUserId, departmentId);
   return rows
     .map((r) => {
       const v = doctorProfiles.patientView(r);
       const name = r.fullName ?? r.DoctorName ?? [v.FirstName, v.LastName].filter(Boolean).join(" ");
-      return { DoctorId: Number(v.DoctorId), DoctorName: String(name).trim(), Specialization: v.Specialization };
+      return { DoctorId: Number(v.DoctorId), DoctorName: String(name).trim(), DepartmentId: v.DepartmentId ?? null, DepartmentName: v.DepartmentName };
     })
-    .filter((d) => !wanted || wanted === "all" || String(d.Specialization ?? "").trim().toLowerCase() === wanted)
     .sort((a, b) => b.DoctorId - a.DoctorId);
 }
 

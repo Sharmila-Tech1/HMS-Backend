@@ -35,43 +35,42 @@ beforeEach(() => {
 afterEach(() => jest.restoreAllMocks());
 
 describe("GET /patient-appointments/landing-doctors (public)", () => {
-  it("returns only id, name, speciality, newest first, no token", async () => {
+  it("returns only id, name, department, newest first, no token", async () => {
     const res = await request(app).get(`${API}/landing-doctors`);
     expect(res.status).toBe(200);
     expect(res.body.message).toBe("3 doctor(s) found.");
     expect(res.body.data).toEqual([
-      { DoctorId: 9, DoctorName: "Arjun Rao", Specialization: "Neurology" },
-      { DoctorId: 8, DoctorName: "Sita Devi", Specialization: "Cardiology " },
-      { DoctorId: 7, DoctorName: "Radha Krishna", Specialization: "Cardiology" },
+      { DoctorId: 9, DoctorName: "Arjun Rao", DepartmentId: 2, DepartmentName: "Neurology" },
+      { DoctorId: 8, DoctorName: "Sita Devi", DepartmentId: 1, DepartmentName: "Cardiology" },
+      { DoctorId: 7, DoctorName: "Radha Krishna", DepartmentId: 1, DepartmentName: "Cardiology" },
     ]);
   });
-  it("filters by speciality ignoring case; All or empty = everyone; >100 chars = 422", async () => {
-    expect((await request(app).get(`${API}/landing-doctors?specialization=CARDIOLOGY`)).body.data.map((d) => d.DoctorId)).toEqual([8, 7]);
-    expect((await request(app).get(`${API}/landing-doctors?specialization=All`)).body.data).toHaveLength(3);
-    expect((await request(app).get(`${API}/landing-doctors?specialization=`)).body.data).toHaveLength(3);
-    expect((await request(app).get(`${API}/landing-doctors?specialization=${"x".repeat(101)}`)).status).toBe(422);
+  it("filters by departmentId; empty = everyone; non-number = 422", async () => {
+    expect((await request(app).get(`${API}/landing-doctors?departmentId=1`)).body.data.map((d) => d.DoctorId)).toEqual([8, 7]);
+    expect((await request(app).get(`${API}/landing-doctors?departmentId=`)).body.data).toHaveLength(3);
+    expect((await request(app).get(`${API}/landing-doctors?departmentId=abc`)).status).toBe(422);
   });
 });
 
 describe("Patient doctor list APIs", () => {
-  it("specializations: unique, A to Z; 401 without token, 403 for Admin", async () => {
-    const ok = await request(app).get(`${API}/doctors/specializations`).set("Authorization", patient);
-    expect(ok.body).toMatchObject({ success: true, message: "2 specialization(s) found.", data: ["Cardiology", "Neurology"] });
-    expect((await request(app).get(`${API}/doctors/specializations`)).status).toBe(401);
-    expect((await request(app).get(`${API}/doctors/specializations`).set("Authorization", admin)).status).toBe(403);
+  it("departments: unique, A to Z; 401 without token, 403 for Admin", async () => {
+    const ok = await request(app).get(`${API}/doctors/departments`).set("Authorization", patient);
+    expect(ok.body).toMatchObject({ success: true, message: "2 department(s) found.", data: [{ DepartmentId: 1, DepartmentName: "Cardiology" }, { DepartmentId: 2, DepartmentName: "Neurology" }] });
+    expect((await request(app).get(`${API}/doctors/departments`)).status).toBe(401);
+    expect((await request(app).get(`${API}/doctors/departments`).set("Authorization", admin)).status).toBe(403);
   });
   it("doctors: 10 per page with meta, private fields removed, filter + All", async () => {
     const all = await request(app).get(`${API}/doctors?page=1`).set("Authorization", patient);
     expect(all.status).toBe(200);
     expect(all.body.meta).toEqual({ total: 3, page: 1, pageSize: 10, totalPages: 1 });
-    expect(all.body.data[0]).toMatchObject({ DoctorId: 9, FirstName: "Arjun", Specialization: "Neurology", DepartmentId: 2, ConsultationFee: 1000, OpdStartTime: "09:00" });
+    expect(all.body.data[0]).toMatchObject({ DoctorId: 9, FirstName: "Arjun", DepartmentName: "Neurology", DepartmentId: 2, ConsultationFee: 1000, OpdStartTime: "09:00" });
     expect(sequelize.query.mock.calls.at(-1)[0]).toContain("usp_Doctor_GetAllDoctors");
     expect(sequelize.query.mock.calls.at(-1)[1].replacements.loggedInUserId).toBe(2);
     for (const d of all.body.data) expect(Object.keys(d)).not.toEqual(expect.arrayContaining(["Email"]));
     expect(JSON.stringify(all.body.data)).not.toMatch(/email|phone|username|userId|registrationNumber/i);
-    const one = await request(app).get(`${API}/doctors?specialization=cardiology&page=1`).set("Authorization", patient);
+    const one = await request(app).get(`${API}/doctors?departmentId=1&page=1`).set("Authorization", patient);
     expect(one.body.data.map((d) => d.DoctorId)).toEqual([8, 7]);
-    expect((await request(app).get(`${API}/doctors?specialization=All`).set("Authorization", patient)).body.meta.total).toBe(3);
+    expect((await request(app).get(`${API}/doctors?departmentId=`).set("Authorization", patient)).body.meta.total).toBe(3);
   });
   it("doctors: page=0 or pageSize=500 is 422; Admin is 403", async () => {
     expect((await request(app).get(`${API}/doctors?page=0`).set("Authorization", patient)).status).toBe(422);
@@ -125,21 +124,19 @@ describe("PATCH /patient-appointments/:id/reschedule", () => {
 
 describe("staff doctor GETs with the real usp_Doctor_GetAllDoctors columns", () => {
   const get = (url) => request(app).get(`/api/v1${url}`).set("Authorization", admin);
-  it("specializations, departments, doctors by speciality and the doctor list all work", async () => {
-    expect((await get("/doctors/specializations")).body.data).toEqual(["Cardiology", "Neurology"]);
-    expect((await get("/doctors/departments")).body.data).toEqual([{ DepartmentId: 1, DepartmentName: "Cardiology" }, { DepartmentId: 2, DepartmentName: "Neurology" }]);
-    const by = await get("/doctors?specialization=cardiology");
+  it("departments, doctors by department and the doctor list all work", async () => {
+        expect((await get("/doctors/departments")).body.data).toEqual([{ DepartmentId: 1, DepartmentName: "Cardiology" }, { DepartmentId: 2, DepartmentName: "Neurology" }]);
+    const by = await get("/doctors?departmentId=1");
     expect(by.body.data.map((d) => d.doctorId)).toEqual([8, 7]);
-    expect(by.body.data[0].Specialization).toBeUndefined();
     expect(by.body.data[0]).toMatchObject({ departmentName: "Cardiology " });
     const all = await get("/doctor-profiles");
     expect(all.status).toBe(200);
     expect(all.body.data.map((d) => d.doctorId)).toEqual([9, 8, 7]);
   });
 
-  it("doctors with no department yet give an empty dropdown, not an error", async () => {
+  it("doctors with no department yet give an empty department list, not an error", async () => {
     sequelize.query.mockImplementation(async () => [row(7, "Radha", "Krishna", "X", { departmentId: null, departmentName: null })]);
-    const res = await get("/doctors/specializations");
+    const res = await get("/doctors/departments");
     expect([res.status, res.body.data]).toEqual([200, []]);
   });
 });

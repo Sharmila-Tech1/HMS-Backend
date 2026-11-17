@@ -36,29 +36,24 @@ const remove = asyncHandler(async (req, res) => {
   return success(res, { data, message: data.Message });
 });
 
-// Form dropdowns: Department / Speciality, then Attending Doctor for the chosen speciality.
-const doctorsQuerySchema = Joi.object({ specialization: Joi.string().trim().max(100), ...PAGE_KEYS });
+// Form dropdowns: Department, then Attending Doctor for the chosen department.
+const doctorsQuerySchema = Joi.object({ departmentId: Joi.number().integer().positive(), ...PAGE_KEYS });
 
 // Patients may call the dropdown lookups, but the doctor procedure only answers staff: it runs as the configured staff user.
 const asker = (req) => (req.user.roleName === "Patient" ? config.serviceUserId ?? req.user.id : req.user.id);
-
-const specializations = asyncHandler(async (req, res) => {
-  const data = await service.specializations(asker(req));
-  return success(res, { data, message: `${data.length} specialization(s) found.` });
-});
 
 const departments = asyncHandler(async (req, res) => {
   const data = await service.departments(asker(req));
   return success(res, { data, message: `${data.length} department(s) found.` });
 });
 
-const doctorsBySpecialization = asyncHandler(async (req, res) => {
-  const found = await service.bySpecialization(asker(req), req.query.specialization);
+const doctorsByDepartment = asyncHandler(async (req, res) => {
+  const found = await service.byDepartment(asker(req), req.query.departmentId);
   const { data, meta } = paginate(req.user.roleName === "Patient" ? found.map(service.patientView) : found, req.query);
   return success(res, { data, meta, message: `${meta.total} doctor(s) found.` });
 });
 
 module.exports = {
-  list, getOne, create, update, remove, specializations, departments, doctorsBySpecialization,
+  list, getOne, create, update, remove, departments, doctorsByDepartment,
   schemas: { profileSchema, updateSchema: profileSchema, createSchema, doctorsQuerySchema },
 };

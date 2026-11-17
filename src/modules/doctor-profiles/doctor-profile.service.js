@@ -89,50 +89,38 @@ async function remove(loggedInUserId, lookup) {
   return row;
 }
 
-// Dropdowns for the registration / booking forms, built from usp_Doctor_GetAllDoctors (no extra procedure).
-// ponytail: reads the whole doctor list per call; fine for a hospital's doctor count. Ask the DB team for
-// usp_Doctor_GetSpecializations / a specialization filter if this ever gets slow.
-// The Doctors column is now department_name; the procedure may return it under that name or the old alias.
-const SPECIALIZATION_KEYS = ["Specialization", "specialization", "Speciality", "speciality", "DepartmentName", "department_name", "Department", "departmentName"];
-const specializationOf = (row) => String(pick(row, ...SPECIALIZATION_KEYS) ?? "").trim();
+// Department dropdowns for the registration / booking forms, built from usp_Doctor_GetAllDoctors (no extra procedure).
+// ponytail: reads the whole doctor list per call; fine for a hospital's doctor count. Ask the DB team for a
+// departments list procedure / a department filter if this ever gets slow.
+const DEPT_NAME_KEYS = ["departmentName", "DepartmentName", "department_name", "Department"];
+const DEPT_ID_KEYS = ["departmentId", "DepartmentId", "department_id"];
+const departmentNameOf = (row) => String(pick(row, ...DEPT_NAME_KEYS) ?? "").trim();
+const departmentIdOf = (row) => pick(row, ...DEPT_ID_KEYS);
 
-async function doctorsWithSpecialization(loggedInUserId) {
+async function allDoctors(loggedInUserId) {
   const doctors = await list(loggedInUserId);
-  // Only a missing column is an error; a doctor whose department is NULL (not assigned yet) just has no speciality.
-  // If the procedure doesn't return the column, say so instead of quietly showing an empty dropdown.
-  if (doctors.length && doctors.every((d) => !SPECIALIZATION_KEYS.some((k) => k in d))) {
-    throw new ApiError(500, "usp_Doctor_GetAllDoctors returns no Specialization or DepartmentName column; ask the DB team to add it.");
+  // Only a missing column is an error; a doctor whose department is NULL (not assigned yet) just has no department.
+  if (doctors.length && doctors.every((d) => !DEPT_ID_KEYS.some((k) => k in d))) {
+    throw new ApiError(500, "usp_Doctor_GetAllDoctors returns no departmentId column; ask the DB team to add it.");
   }
   return doctors;
 }
 
-// Unique specializations, case-insensitive ("cardiology" and "Cardiology " count once), A to Z.
-async function specializations(loggedInUserId) {
-  const unique = new Map();
-  for (const d of await doctorsWithSpecialization(loggedInUserId)) {
-    const name = specializationOf(d);
-    if (name && !unique.has(name.toLowerCase())) unique.set(name.toLowerCase(), name);
-  }
-  return [...unique.values()].sort((a, b) => a.localeCompare(b));
-}
-
-// Departments with their ids, for the registration / booking forms: [{ DepartmentId, DepartmentName }], A to Z.
+// Departments with their ids: [{ DepartmentId, DepartmentName }], A to Z.
 // ponytail: only departments that already have a doctor; ask the DB team for a departments list procedure for empty ones.
 async function departments(loggedInUserId) {
   const unique = new Map();
-  for (const d of await doctorsWithSpecialization(loggedInUserId)) {
-    const id = pick(d, "DepartmentId", "departmentId", "department_id");
-    if (id !== undefined && !unique.has(Number(id))) unique.set(Number(id), { DepartmentId: Number(id), DepartmentName: specializationOf(d) });
+  for (const d of await allDoctors(loggedInUserId)) {
+    const id = departmentIdOf(d);
+    if (id !== undefined && !unique.has(Number(id))) unique.set(Number(id), { DepartmentId: Number(id), DepartmentName: departmentNameOf(d) });
   }
   return [...unique.values()].sort((a, b) => a.DepartmentName.localeCompare(b.DepartmentName));
 }
 
-// Doctors of one specialization (case-insensitive), newest first like the main list. No filter = every doctor.
-async function bySpecialization(loggedInUserId, specialization) {
-  const doctors = await doctorsWithSpecialization(loggedInUserId);
-  if (!specialization) return doctors;
-  const wanted = specialization.trim().toLowerCase();
-  return doctors.filter((d) => specializationOf(d).toLowerCase() === wanted);
+// Doctors of one department, newest first like the main list. No departmentId = every doctor.
+async function byDepartment(loggedInUserId, departmentId) {
+  const doctors = await allDoctors(loggedInUserId);
+  return departmentId ? doctors.filter((d) => Number(departmentIdOf(d)) === Number(departmentId)) : doctors;
 }
 
 // What a patient (or the public) may see of a doctor: no email, phone, username, user id or registration number.
@@ -147,8 +135,8 @@ function patientView(doctor) {
     if (v !== undefined) out[f] = v;
   }
   if (out.DoctorId === undefined) out.DoctorId = pick(doctor, ...ID_KEYS);
-  out.Specialization = pick(doctor, ...SPECIALIZATION_KEYS) ?? null;
+  out.DepartmentName = departmentNameOf(doctor) || null;
   return out;
 }
 
-module.exports = { patientView, departments, specializations, bySpecialization, list, getOne, create, update, remove, pick, PROFILE_PARAMS };
+module.exports = { patientView, departments, byDepartment, list, getOne, create, update, remove, pick, PROFILE_PARAMS };

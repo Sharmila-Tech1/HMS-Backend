@@ -17,7 +17,7 @@ router.get("/landing-doctors", validate(landingDoctorsQuerySchema, { source: "qu
 router.use(requireTokenRole("Patient"));
 
 // Patient's booking screen: speciality dropdown, then doctors (10 per page). Booking itself is POST / below.
-router.get("/doctors/specializations", controller.doctorSpecializations);
+router.get("/doctors/departments", controller.doctorDepartments);
 router.get("/doctors", validate(doctorsQuerySchema, { source: "query" }), controller.doctors);
 
 router.post("/", validate(bookSchema), controller.book);

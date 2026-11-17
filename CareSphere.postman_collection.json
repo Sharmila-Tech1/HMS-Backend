@@ -996,7 +996,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"userId\": null,\n  \"firstName\": \"John\",\n  \"lastName\": \"Smith\",\n  \"gender\": \"Male\",\n  \"phone\": \"9876543210\",\n  \"email\": \"john.smith@test.com\",\n  \"qualificationDegree\": \"MBBS, MD\",\n  \"specialization\": \"Cardiology\",\n  \"yearsOfExperience\": 10\n}"
+              "raw": "{\n  \"userId\": null,\n  \"firstName\": \"John\",\n  \"lastName\": \"Smith\",\n  \"gender\": \"Male\",\n  \"phone\": \"9876543210\",\n  \"email\": \"john.smith@test.com\",\n  \"qualificationDegree\": \"MBBS, MD\",\n  \"departmentId\": 1,\n  \"yearsOfExperience\": 10\n}"
             }
           }
         },
@@ -1127,7 +1127,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"firstName\": \"John\",\n  \"lastName\": \"Smith\",\n  \"gender\": \"Male\",\n  \"phone\": \"9876543210\",\n  \"email\": \"john.smith@test.com\",\n  \"qualificationDegree\": \"MBBS, MD\",\n  \"specialization\": \"Cardiology\",\n  \"yearsOfExperience\": 12\n}"
+              "raw": "{\n  \"firstName\": \"John\",\n  \"lastName\": \"Smith\",\n  \"gender\": \"Male\",\n  \"phone\": \"9876543210\",\n  \"email\": \"john.smith@test.com\",\n  \"qualificationDegree\": \"MBBS, MD\",\n  \"departmentId\": 1,\n  \"yearsOfExperience\": 12\n}"
             }
           }
         },
@@ -1200,7 +1200,7 @@
           }
         },
         {
-          "name": "Search doctors (name / phone / email / specialization)",
+          "name": "Search doctors (name / phone / email / department)",
           "request": {
             "method": "GET",
             "header": [],
@@ -3284,18 +3284,18 @@
       "name": "15. Booking flow (Patient / Admin / SuperAdmin)",
       "item": [
         {
-          "name": "[Patient] 1. Specializations",
+          "name": "[Patient] 1. Departments",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/doctors/specializations",
+              "raw": "{{baseUrl}}/doctors/departments",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "doctors",
-                "specializations"
+                "departments"
               ]
             },
             "auth": {
@@ -3311,12 +3311,12 @@
           }
         },
         {
-          "name": "[Patient] 2. Doctors of a specialization",
+          "name": "[Patient] 2. Doctors of a department",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/doctors?specialization=Cardiology",
+              "raw": "{{baseUrl}}/doctors?departmentId=1",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -3325,8 +3325,8 @@
               ],
               "query": [
                 {
-                  "key": "specialization",
-                  "value": "Cardiology"
+                  "key": "departmentId",
+                  "value": "1"
                 }
               ]
             },
@@ -3404,18 +3404,18 @@
           }
         },
         {
-          "name": "[Admin] 1. Specializations",
+          "name": "[Admin] 1. Departments",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/doctors/specializations",
+              "raw": "{{baseUrl}}/doctors/departments",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "doctors",
-                "specializations"
+                "departments"
               ]
             },
             "auth": {
@@ -3431,12 +3431,12 @@
           }
         },
         {
-          "name": "[Admin] 2. Doctors of a specialization",
+          "name": "[Admin] 2. Doctors of a department",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/doctors?specialization=Cardiology",
+              "raw": "{{baseUrl}}/doctors?departmentId=1",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -3445,8 +3445,8 @@
               ],
               "query": [
                 {
-                  "key": "specialization",
-                  "value": "Cardiology"
+                  "key": "departmentId",
+                  "value": "1"
                 }
               ]
             },
@@ -3524,18 +3524,18 @@
           }
         },
         {
-          "name": "[SuperAdmin] 1. Specializations",
+          "name": "[SuperAdmin] 1. Departments",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/doctors/specializations",
+              "raw": "{{baseUrl}}/doctors/departments",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "doctors",
-                "specializations"
+                "departments"
               ]
             },
             "auth": {
@@ -3551,12 +3551,12 @@
           }
         },
         {
-          "name": "[SuperAdmin] 2. Doctors of a specialization",
+          "name": "[SuperAdmin] 2. Doctors of a department",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/doctors?specialization=Cardiology",
+              "raw": "{{baseUrl}}/doctors?departmentId=1",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -3565,8 +3565,8 @@
               ],
               "query": [
                 {
-                  "key": "specialization",
-                  "value": "Cardiology"
+                  "key": "departmentId",
+                  "value": "1"
                 }
               ]
             },

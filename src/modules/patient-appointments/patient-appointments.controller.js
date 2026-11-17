@@ -34,12 +34,13 @@ const landingBookSchema = slotSchema.keys({
   gender: profileSchema.extract("gender"),
 });
 const rescheduleSchema = Joi.object({ newAppointmentDateTime: slotSchema.extract("appointmentDateTime").required() });
+const departmentFilter = Joi.number().integer().positive().allow("").empty("").default(null);
 const doctorsQuerySchema = Joi.object({
-  specialization: Joi.string().trim().max(100).allow("").default(""),
+  departmentId: departmentFilter,
   page: Joi.number().integer().min(1).default(1),
   pageSize: Joi.number().integer().min(1).max(100).default(10),
 });
-const landingDoctorsQuerySchema = Joi.object({ specialization: Joi.string().trim().max(100).allow("").default("") });
+const landingDoctorsQuerySchema = Joi.object({ departmentId: departmentFilter });
 const idParamSchema = Joi.object({ id: Joi.number().integer().positive().required() });
 
 // The patient is always the token's user; ids in the body are ignored.
@@ -66,22 +67,20 @@ const reschedule = asyncHandler(async (req, res) => {
 // usp_Doctor_GetAllDoctors only answers staff, so the doctor lists run as the configured staff user (SERVICE_USER_ID).
 // Patients only get doctorProfiles.patientView(): never the doctor's email, phone, username, user id or registration number.
 const asker = (req) => config.serviceUserId ?? req.user.id;
-const isAll = (s) => !s || s.toLowerCase() === "all";
 
-const doctorSpecializations = asyncHandler(async (req, res) => {
-  const data = await doctorProfiles.specializations(asker(req));
-  return success(res, { data, message: `${data.length} specialization(s) found.` });
+const doctorDepartments = asyncHandler(async (req, res) => {
+  const data = await doctorProfiles.departments(asker(req));
+  return success(res, { data, message: `${data.length} department(s) found.` });
 });
 
 const doctors = asyncHandler(async (req, res) => {
-  const { specialization } = req.query;
-  const all = await doctorProfiles.bySpecialization(asker(req), isAll(specialization) ? null : specialization);
+  const all = await doctorProfiles.byDepartment(asker(req), req.query.departmentId);
   const { data, meta } = paginate(all.map(doctorProfiles.patientView), req.query);
   return success(res, { data, meta, message: `${meta.total} doctor(s) found.` });
 });
 
 const landingDoctors = asyncHandler(async (req, res) => {
-  const data = await service.landingDoctors(req.query.specialization);
+  const data = await service.landingDoctors(req.query.departmentId);
   return success(res, { data, message: `${data.length} doctor(s) found.` });
 });
 
@@ -90,4 +89,4 @@ const bookFromLandingPage = asyncHandler(async (req, res) => {
   return success(res, { data, message: data?.Message || "Appointment booked.", status: 201 });
 });
 
-module.exports = { book, list, cancel, reschedule, doctorSpecializations, doctors, landingDoctors, bookFromLandingPage, schemas: { rescheduleSchema, doctorsQuerySchema, landingDoctorsQuerySchema, departmentId, bookSchema, landingBookSchema, idParamSchema, appointmentType } };
+module.exports = { book, list, cancel, reschedule, doctorDepartments, doctors, landingDoctors, bookFromLandingPage, schemas: { rescheduleSchema, doctorsQuerySchema, landingDoctorsQuerySchema, departmentId, bookSchema, landingBookSchema, idParamSchema, appointmentType } };
