@@ -1,6 +1,6 @@
 const { runSp } = require("../../utils/sp");
 const { ApiError } = require("../../middleware/error.middleware");
-const { assertSlotAvailable } = require("../patient-appointments/patient-appointments.service");
+const { assertSlotAvailable, departmentFor } = require("../patient-appointments/patient-appointments.service");
 
 // The DB team's appointment procedures. @LoggedInUserId is the signed-in SuperAdmin; the procedures do their own role check.
 const first = async (promise) => (await promise)[0];
@@ -26,6 +26,7 @@ async function getOne(loggedInUserId, appointmentId) {
 
 async function book(loggedInUserId, { doctorId, patientId, appointmentDateTime, appointmentType, reason, departmentId = null }) {
   await assertSlotAvailable(doctorId, appointmentDateTime);
+  departmentId = await departmentFor(doctorId, departmentId, loggedInUserId);
   return first(runSp(
     `EXEC dbo.sp_SuperAdmin_BookAppointment @LoggedInUserId = :loggedInUserId, @DoctorId = :doctorId, @PatientId = :patientId, @DepartmentId = :departmentId,
       @AppointmentDateTime = :appointmentDateTime, @AppointmentType = :appointmentType, @Reason = :reason`,

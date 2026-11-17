@@ -10,6 +10,18 @@ const doctorProfiles = require("../doctor-profiles/doctor-profile.service");
 //   sp_CancelAppointment @UserId, @AppointmentId
 const first = async (promise) => (await promise)[0];
 
+// The booking procedures require @DepartmentId. When the screen doesn't send one, use the chosen doctor's own department
+// (read from the doctor list as askerId, a staff user). If it can't be found it stays null and the procedure says so.
+async function departmentFor(doctorId, departmentId, askerId) {
+  if (departmentId || !askerId) return departmentId ?? null;
+  try {
+    const doctor = (await doctorProfiles.list(askerId)).find((d) => String(doctorProfiles.patientView(d).DoctorId) === String(doctorId));
+    return (doctor && doctorProfiles.patientView(doctor).DepartmentId) ?? null;
+  } catch {
+    return null;
+  }
+}
+
 // Same rule as the landing page: the time must be a free slot in the doctor's schedule (DoctorAvailability).
 // 404 if the doctor doesn't work that day; 409 if the time isn't on a slot boundary or is already booked.
 async function assertSlotAvailable(doctorId, appointmentDateTime, messages = {}) {
@@ -28,7 +40,8 @@ async function assertSlotAvailable(doctorId, appointmentDateTime, messages = {})
   if (slot.SlotStatus !== "Available") throw new ApiError(409, messages.booked || "That slot is already booked. Pick another slot.");
 }
 
-async function book(userId, { doctorId, appointmentDateTime, appointmentType, reason, departmentId = null }) {
+async function book(userId, { doctorId, appointmentDateTime, appointmentType, reason, departmentId = null }, askerId = config.serviceUserId) {
+  departmentId = await departmentFor(doctorId, departmentId, askerId);
   await assertSlotAvailable(doctorId, appointmentDateTime);
   return first(runSp(
     "EXEC dbo.sp_BookAppointment @UserId = :userId, @DoctorId = :doctorId, @AppointmentDateTime = :appointmentDateTime, @AppointmentType = :appointmentType, @Reason = :reason, @DepartmentId = :departmentId",
@@ -45,7 +58,8 @@ function cancel(userId, appointmentId) {
 }
 
 // Public booking from the landing page: no account needed. The procedure finds the patient by email, or phone + date of birth, or creates one, and checks the doctor's working days and OPD hours.
-function bookFromLandingPage({ fullName, email, phone, dateOfBirth, gender, doctorId, appointmentDateTime, reason, departmentId = null }) {
+async function bookFromLandingPage({ fullName, email, phone, dateOfBirth, gender, doctorId, appointmentDateTime, reason, departmentId = null }) {
+  departmentId = await departmentFor(doctorId, departmentId, config.serviceUserId);
   return first(runSp(
     "EXEC dbo.sp_BookAppointmentFromLandingPage @FullName = :fullName, @Email = :email, @Phone = :phone, @DateOfBirth = :dateOfBirth, @Gender = :gender, @DoctorId = :doctorId, @AppointmentDateTime = :appointmentDateTime, @Reason = :reason, @DepartmentId = :departmentId",
     { fullName, email, phone, dateOfBirth, gender, doctorId, appointmentDateTime, reason, departmentId }
@@ -90,4 +104,4 @@ async function landingDoctors(specialization) {
     .sort((a, b) => b.DoctorId - a.DoctorId);
 }
 
-module.exports = { reschedule, landingDoctors, assertSlotAvailable, book, list, cancel, bookFromLandingPage };
+module.exports = { departmentFor, reschedule, landingDoctors, assertSlotAvailable, book, list, cancel, bookFromLandingPage };

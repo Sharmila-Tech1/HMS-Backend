@@ -142,3 +142,18 @@ describe("staff doctor GETs with the real usp_Doctor_GetAllDoctors columns", () 
     expect([res.status, res.body.data]).toEqual([200, []]);
   });
 });
+
+describe("DepartmentId is filled from the doctor when the screen omits it", () => {
+  const su = `Bearer ${signToken({ sub: 1, roleName: "SuperAdmin" })}`;
+  it("SuperAdmin booking sends the doctor's departmentId", async () => {
+    sequelize.query.mockImplementation(async (sql) => {
+      if (sql.includes("GetSlots")) return [{ SlotTime: "10:30", SlotStatus: "Available" }];
+      if (sql.includes("usp_Doctor_GetAllDoctors")) return doctorRows;
+      return [{ StatusCode: 201, AppointmentId: 1, Message: "Booked." }];
+    });
+    const res = await request(app).post("/api/v1/superadmin/appointments").set("Authorization", su)
+      .send({ doctorId: 9, patientId: 5, appointmentDateTime: "2099-01-05T10:30" });
+    expect(res.status).toBe(201);
+    expect(sequelize.query.mock.calls.at(-1)[1].replacements.departmentId).toBe(2); // Arjun Rao, Neurology
+  });
+});
