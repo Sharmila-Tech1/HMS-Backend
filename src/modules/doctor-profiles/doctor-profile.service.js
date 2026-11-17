@@ -139,4 +139,4 @@ function patientView(doctor) {
   return out;
 }
 
-module.exports = { patientView, departments, byDepartment, list, getOne, create, update, remove, pick, PROFILE_PARAMS };
+module.exports = { STAFF_DATES, patientView, departments, byDepartment, list, getOne, create, update, remove, pick, PROFILE_PARAMS };

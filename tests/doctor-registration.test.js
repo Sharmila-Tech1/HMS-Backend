@@ -23,7 +23,7 @@ const dbProfile = {
   firstName: "Radhakrishnan", lastName: "K", gender: "Male", phone: "9876543210", email: "radha.k@lunarhospitals.in",
   qualification: "MBBS, MD (Medicine), DM (Cardiology)", departmentId: 3, yearsOfExperience: 10,
   consultationFee: 1000, availableDays: "Mon,Tue,Wed,Thu,Fri", opdStartTime: "09:00", opdEndTime: "14:00",
-  opdCabin: "OPD Suite 201", dutyStatus: "On Duty", registrationNumber: "KMC/84210/2014", dateOfJoining: null, endOfWorkingDate: null, // the dates are only used by CreateProfile / UpdateProfile
+  opdCabin: "OPD Suite 201", dutyStatus: "On Duty", registrationNumber: "KMC/84210/2014", dateOfJoining: null, endOfWorkingDate: null, // the joining / last working dates: sent to sp_RegisterDoctor, CreateProfile and UpdateProfile (not UpdateOwnProfile)
 };
 const PARAMS = ["FirstName", "LastName", "Gender", "Phone", "Email", "Qualification", "DepartmentId", "YearsOfExperience",
   "ConsultationFee", "AvailableDays", "OpdStartTime", "OpdEndTime", "OpdCabin", "DutyStatus", "RegistrationNumber"];
@@ -45,7 +45,7 @@ describe("doctor registration (SuperAdmin) + doctor's own profile", () => {
     expect(res.body.data).toMatchObject({ DoctorId: "12", UserId: "60", Username: "radhakrishnan.k" });
     expect(query).toHaveBeenCalledTimes(1);
     expect(query.mock.calls[0][0]).toContain("EXEC dbo.sp_RegisterDoctor");
-    expect(paramsOf(query.mock.calls[0][0])).toEqual(["CreatedByUserId", "Username", "PasswordHash", "DoctorCode", ...PARAMS]);
+    expect(paramsOf(query.mock.calls[0][0])).toEqual(["CreatedByUserId", "Username", "PasswordHash", "DoctorCode", ...PARAMS, "DateOfJoining", "EndOfWorkingDate"]);
     const { passwordHash, ...rest } = query.mock.calls[0][1].replacements;
     expect(rest).toEqual({ ...dbProfile, doctorCode: expect.stringMatching(/^DOC[0-9A-Z]+$/), username: "radhakrishnan.k", createdByUserId: 1 });
     expect(await comparePassword("Doctor@123", passwordHash)).toBe(true);

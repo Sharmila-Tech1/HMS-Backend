@@ -3,7 +3,7 @@ const { hashPassword } = require("../../utils/password");
 const { ApiError } = require("../../middleware/error.middleware");
 const doctorProfile = require("../doctor-profiles/doctor-profile.service");
 
-const { pick, PROFILE_PARAMS } = doctorProfile;
+const { pick, PROFILE_PARAMS, STAFF_DATES } = doctorProfile;
 
 // SuperAdmin registers a doctor: sp_RegisterDoctor creates the login account and the profile together
 // (one call, the procedure's own transaction). The frontend needs the DoctorId (availability, appointments);
@@ -14,7 +14,7 @@ const newDoctorCode = () => `DOC${Date.now().toString(36).toUpperCase()}`;
 
 async function register(superAdminId, { username, password, ...profile }) {
   const [row = {}] = await runSp(
-    `EXEC dbo.sp_RegisterDoctor @CreatedByUserId = :createdByUserId, @Username = :username, @PasswordHash = :passwordHash, @DoctorCode = :doctorCode, ${PROFILE_PARAMS}`,
+    `EXEC dbo.sp_RegisterDoctor @CreatedByUserId = :createdByUserId, @Username = :username, @PasswordHash = :passwordHash, @DoctorCode = :doctorCode, ${PROFILE_PARAMS}, ${STAFF_DATES}`,
     { ...profile, doctorCode: profile.doctorCode ?? newDoctorCode(), username, passwordHash: await hashPassword(password), createdByUserId: superAdminId }
   );
   let doctorId = pick(row, "DoctorId", "doctor_id");
