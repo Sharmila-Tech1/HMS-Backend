@@ -56,6 +56,20 @@ describe.each(["SuperAdmin", "Admin"])("PATCH %s /appointments/:id/reschedule", 
   });
 });
 
+it("finds the doctor by name when the appointment row has no DoctorId, so a time outside the doctor's hours is refused", async () => {
+  appt = [{ AppointmentId: 121, DoctorName: "Dr. Test Doctor", Status: "Scheduled" }];
+  sequelize.query.mockImplementation(async (sql) => {
+    if (sql.includes("GetAppointmentById")) return appt;
+    if (sql.includes("GetPublicDoctors")) return [{ DoctorId: 33, FirstName: "Test", LastName: "Doctor", DepartmentId: 1, DepartmentName: "X", ConsultationFee: 0, AvailableDay: "Tuesday", SlotStartTime: "09:00", SlotEndTime: "13:00", SlotDurationMinutes: 15 }];
+    if (sql.includes("GetSlots")) return [{ SlotTime: "09:00", SlotStatus: "Available" }];
+    return [{ StatusCode: 200, Message: "ok" }];
+  });
+  const res = await request(app).patch(`${URLS.SuperAdmin}/121/reschedule`).set("Authorization", tokens.SuperAdmin).send({ newAppointmentDateTime: "2099-01-06T15:30" });
+  expect(res.status).toBe(409);
+  expect(sequelize.query.mock.calls.some(([sql]) => sql.includes("sp_RescheduleAppointment"))).toBe(false);
+  expect(sequelize.query.mock.calls.find(([sql]) => sql.includes("GetSlots"))[1].replacements.doctorId).toBe(33);
+});
+
 it("an Admin the appointment-read procedure refuses still reschedules (slot pre-check skipped)", async () => {
   sequelize.query.mockImplementation(async (sql) =>
     sql.includes("GetAppointmentById") ? [{ StatusCode: 403, Message: "Only SuperAdmin can view appointments." }] : sql.includes("sp_RescheduleAppointment") ? resched : []);

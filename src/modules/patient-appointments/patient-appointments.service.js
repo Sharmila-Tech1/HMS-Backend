@@ -112,4 +112,4 @@ async function landingDoctors(departmentId) {
     .sort((a, b) => b.DoctorId - a.DoctorId);
 }
 
-module.exports = { departmentFor, reschedule, landingDoctors, assertSlotAvailable, book, list, cancel, bookFromLandingPage };
+module.exports = { departmentFor, doctorIdOf, reschedule, landingDoctors, assertSlotAvailable, book, list, cancel, bookFromLandingPage };
