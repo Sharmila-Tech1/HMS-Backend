@@ -52,7 +52,8 @@ function groupDoctors(rows) {
 
 // First-time setup for a doctor: ONE call creates a row per day, all with the same hours and fee. days omitted = Monday..Saturday
 // (the procedure's default). Once a doctor has availability, Create answers 409; change a day with update().
-function create(loggedInUserId, { doctorId, days, startTime, endTime, consultationFee }) {
+function create(loggedInUserId, { doctorId, days, dayOfWeek, startTime, endTime, consultationFee }) {
+  if (dayOfWeek) days = [dayOfWeek];
   return first(runSp(
     `EXEC dbo.usp_DoctorAvailability_Create @LoggedInUserId = :loggedInUserId, @DoctorId = :doctorId, @AvailableDays = :availableDays,
       @StartTime = :startTime, @EndTime = :endTime, @ConsultationFee = :consultationFee`,

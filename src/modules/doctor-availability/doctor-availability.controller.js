@@ -18,11 +18,12 @@ const slotSchema = Joi.object({
 // The procedure does not validate day names, so they are checked here.
 const createSchema = Joi.object({
   doctorId: Joi.number().integer().positive().required(),
-  days: Joi.array().items(Joi.string().valid(...service.DAY_ORDER)).unique().min(1).default(null),
+  days: Joi.array().items(Joi.string().valid(...service.DAY_ORDER)).unique().min(1),
+  dayOfWeek: Joi.string().valid(...service.DAY_ORDER), // one day only (Manage Schedule adds a day at a time); same as days: [dayOfWeek]
   startTime: time.required(),
   endTime: time.required(),
   consultationFee: Joi.number().min(0).precision(2).default(0),
-});
+}).oxor("days", "dayOfWeek");
 const doctorIdParamSchema = Joi.object({ doctorId: Joi.number().integer().positive().required() });
 const idParamSchema = Joi.object({ id: Joi.number().integer().positive().required() });
 

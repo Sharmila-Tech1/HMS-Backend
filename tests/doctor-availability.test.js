@@ -66,6 +66,15 @@ describe("/api/v1/doctor-availability", () => {
     expect(query.mock.calls[0][1].replacements).toMatchObject({ availableDays: null, consultationFee: 0 });
   });
 
+  it("create with dayOfWeek sends only that day (slotMinutes is ignored)", async () => {
+    query.mockResolvedValue([{ Message: "OK" }]);
+    const { days, ...rest } = setup;
+    const res = await request(app).post("/api/v1/doctor-availability").set("Authorization", token("Admin")).send({ ...rest, dayOfWeek: "Sunday", slotMinutes: 15 });
+    expect(res.status).toBe(201);
+    expect(query.mock.calls[0][1].replacements.availableDays).toBe("Sunday");
+    expect((await request(app).post("/api/v1/doctor-availability").set("Authorization", token("Admin")).send({ ...setup, dayOfWeek: "Sunday" })).status).toBe(422);
+  });
+
   it("updates and deletes by availability id", async () => {
     query.mockResolvedValue([{ Message: "OK" }]);
     expect((await request(app).put("/api/v1/doctor-availability/5").set("Authorization", token("SuperAdmin")).send(slot)).status).toBe(200);
