@@ -58,6 +58,22 @@ describe("GET /patient-appointments/landing-doctors (public)", () => {
   });
 });
 
+describe("GET /patient-appointments/landing-doctors/:doctorId/slots (public)", () => {
+  it("returns only SlotTime and SlotStatus, no token needed", async () => {
+    slots = [{ SlotTime: "10:00", SlotStatus: "Available", DoctorEmail: "x@y.z" }, { SlotTime: "10:15", SlotStatus: "Booked" }];
+    const res = await request(app).get(`${API}/landing-doctors/9/slots?date=2099-01-05`);
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual([{ SlotTime: "10:00", SlotStatus: "Available" }, { SlotTime: "10:15", SlotStatus: "Booked" }]);
+    expect(sequelize.query.mock.calls.at(-1)[1].replacements).toEqual({ doctorId: 9, appointmentDate: "2099-01-05" });
+  });
+  it("422 for a bad doctor id or missing date; 404 when the doctor does not work that day", async () => {
+    expect((await request(app).get(`${API}/landing-doctors/abc/slots?date=2099-01-05`)).status).toBe(422);
+    expect((await request(app).get(`${API}/landing-doctors/9/slots`)).status).toBe(422);
+    slots = [{ StatusCode: 404, Message: "Doctor is not available on selected date." }];
+    expect((await request(app).get(`${API}/landing-doctors/9/slots?date=2099-01-05`)).status).toBe(404);
+  });
+});
+
 describe("Patient doctor list APIs", () => {
   it("departments: unique, A to Z; 401 without token, 403 for Admin", async () => {
     const ok = await request(app).get(`${API}/doctors/departments`).set("Authorization", patient);

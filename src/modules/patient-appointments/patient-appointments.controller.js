@@ -1,6 +1,7 @@
 const Joi = require("joi");
 const service = require("./patient-appointments.service");
 const doctorProfiles = require("../doctor-profiles/doctor-profile.service");
+const availability = require("../doctor-availability/doctor-availability.service");
 const { paginate } = require("../../utils/paginate");
 const { success } = require("../../utils/response");
 const { asyncHandler } = require("../../middleware/error.middleware");
@@ -82,9 +83,16 @@ const landingDoctors = asyncHandler(async (req, res) => {
   return success(res, { data, message: `${data.length} doctor(s) found.` });
 });
 
+// Public slots for the landing page: the same data as GET /doctor-availability/:doctorId/slots, but only SlotTime and SlotStatus are ever returned.
+const landingSlots = asyncHandler(async (req, res) => {
+  const rows = await availability.slots(req.params.doctorId, req.query.date);
+  const data = rows.map(({ SlotTime, SlotStatus }) => ({ SlotTime, SlotStatus }));
+  return success(res, { data, message: `${data.length} slot(s) found.` });
+});
+
 const bookFromLandingPage = asyncHandler(async (req, res) => {
   const data = await service.bookFromLandingPage(req.body);
   return success(res, { data, message: data?.Message || "Appointment booked.", status: 201 });
 });
 
-module.exports = { book, list, cancel, reschedule, doctorDepartments, doctors, landingDoctors, bookFromLandingPage, schemas: { rescheduleSchema, doctorsQuerySchema, landingDoctorsQuerySchema, departmentId, bookSchema, landingBookSchema, idParamSchema, appointmentType } };
+module.exports = { book, list, cancel, reschedule, doctorDepartments, doctors, landingDoctors, landingSlots, bookFromLandingPage, schemas: { rescheduleSchema, doctorsQuerySchema, landingDoctorsQuerySchema, departmentId, bookSchema, landingBookSchema, idParamSchema, appointmentType } };

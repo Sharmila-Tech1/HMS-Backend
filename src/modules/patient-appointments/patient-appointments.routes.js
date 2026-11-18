@@ -5,6 +5,7 @@ const { pageable } = require("../../utils/paginate");
 const { validate } = require("../../middleware/validation.middleware");
 
 const { bookSchema, landingBookSchema, idParamSchema, rescheduleSchema, doctorsQuerySchema, landingDoctorsQuerySchema } = controller.schemas;
+const slotIdSchemas = require("../doctor-availability/doctor-availability.controller").schemas;
 const router = Router();
 
 // Public (no token): must stay above the Patient-only guard below.
@@ -13,6 +14,9 @@ router.post("/book-from-landing", validate(landingBookSchema), controller.bookFr
 
 // Public doctor names for the landing page (id, name, speciality only).
 router.get("/landing-doctors", validate(landingDoctorsQuerySchema, { source: "query" }), controller.landingDoctors);
+
+// Public free/booked slots of one doctor on one date (SlotTime + SlotStatus only). The token-protected GET /doctor-availability/:doctorId/slots stays as it is.
+router.get("/landing-doctors/:doctorId/slots", validate(slotIdSchemas.doctorIdParamSchema, { source: "params" }), validate(slotIdSchemas.slotsQuerySchema, { source: "query" }), controller.landingSlots);
 
 router.use(requireTokenRole("Patient"));
 
