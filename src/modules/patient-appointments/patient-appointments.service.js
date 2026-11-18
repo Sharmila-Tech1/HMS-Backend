@@ -66,6 +66,18 @@ async function bookFromLandingPage({ fullName, email, phone, dateOfBirth, gender
   ));
 }
 
+// sp_GetPatientAppointments may not return DoctorId; fall back to matching the appointment's DoctorName against the doctor list.
+// ponytail: name match (ignores a leading "Dr."), so two doctors with the same name would be ambiguous; ask the DB team to return DoctorId.
+async function doctorIdOf(appt) {
+  if (appt.DoctorId != null) return appt.DoctorId;
+  const norm = (n) => String(n || "").replace(/^dr\.?\s+/i, "").replace(/\s+/g, " ").trim().toLowerCase();
+  const target = norm(appt.DoctorName);
+  const doctors = (await doctorProfiles.list(config.serviceUserId)).map(doctorProfiles.patientView);
+  const hit = doctors.find((d) => norm(`${d.FirstName} ${d.LastName ?? ""}`) === target);
+  if (!hit?.DoctorId) throw new ApiError(500, "Could not work out which doctor this appointment is with.");
+  return hit.DoctorId;
+}
+
 // Patient moves their OWN appointment (same doctor). The procedure has no patient/ownership rule, so ownership, status, past-time
 // and slot checks happen here first; messages follow the Patient Reschedule API sheet.
 const RESCHEDULABLE = ["Scheduled", "Rescheduled"];
@@ -76,7 +88,7 @@ async function reschedule(userId, appointmentId, newAppointmentDateTime) {
     throw new ApiError(409, `This appointment is already ${mine.Status} and cannot be rescheduled.`);
   }
   if (new Date(newAppointmentDateTime) <= new Date()) throw new ApiError(400, "Appointment must be in the future.");
-  await assertSlotAvailable(mine.DoctorId, newAppointmentDateTime, {
+  await assertSlotAvailable(await doctorIdOf(mine), newAppointmentDateTime, {
     notSlot: "The doctor is not available at this time. Pick one of the doctor's slots for that day.",
     booked: "This slot is already booked. Please pick another time.",
   });
