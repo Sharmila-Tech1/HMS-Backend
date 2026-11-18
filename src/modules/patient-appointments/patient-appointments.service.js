@@ -11,12 +11,12 @@ const doctorProfiles = require("../doctor-profiles/doctor-profile.service");
 const first = async (promise) => (await promise)[0];
 
 // The booking procedures require @DepartmentId. When the screen doesn't send one, use the chosen doctor's own department
-// (read from the doctor list as askerId, a staff user). If it can't be found it stays null and the procedure says so.
-async function departmentFor(doctorId, departmentId, askerId) {
-  if (departmentId || !askerId) return departmentId ?? null;
+// (read from the public doctor list). If it can't be found it stays null and the procedure says so.
+async function departmentFor(doctorId, departmentId) {
+  if (departmentId) return departmentId;
   try {
-    const doctor = (await doctorProfiles.list(askerId)).find((d) => String(doctorProfiles.patientView(d).DoctorId) === String(doctorId));
-    return (doctor && doctorProfiles.patientView(doctor).DepartmentId) ?? null;
+    const doctor = (await doctorProfiles.publicDoctors()).find((d) => String(d.DoctorId) === String(doctorId));
+    return doctor?.DepartmentId ?? null;
   } catch {
     return null;
   }
@@ -40,8 +40,8 @@ async function assertSlotAvailable(doctorId, appointmentDateTime, messages = {})
   if (slot.SlotStatus !== "Available") throw new ApiError(409, messages.booked || "That slot is already booked. Pick another slot.");
 }
 
-async function book(userId, { doctorId, appointmentDateTime, appointmentType, reason, departmentId = null }, askerId = config.serviceUserId) {
-  departmentId = await departmentFor(doctorId, departmentId, askerId);
+async function book(userId, { doctorId, appointmentDateTime, appointmentType, reason, departmentId = null }) {
+  departmentId = await departmentFor(doctorId, departmentId);
   await assertSlotAvailable(doctorId, appointmentDateTime);
   return first(runSp(
     "EXEC dbo.sp_BookAppointment @UserId = :userId, @DoctorId = :doctorId, @AppointmentDateTime = :appointmentDateTime, @AppointmentType = :appointmentType, @Reason = :reason, @DepartmentId = :departmentId",
@@ -59,7 +59,7 @@ function cancel(userId, appointmentId) {
 
 // Public booking from the landing page: no account needed. The procedure finds the patient by email, or phone + date of birth, or creates one, and checks the doctor's working days and OPD hours.
 async function bookFromLandingPage({ fullName, email, phone, dateOfBirth, gender, doctorId, appointmentDateTime, reason, departmentId = null }) {
-  departmentId = await departmentFor(doctorId, departmentId, config.serviceUserId);
+  departmentId = await departmentFor(doctorId, departmentId);
   return first(runSp(
     "EXEC dbo.sp_BookAppointmentFromLandingPage @FullName = :fullName, @Email = :email, @Phone = :phone, @DateOfBirth = :dateOfBirth, @Gender = :gender, @DoctorId = :doctorId, @AppointmentDateTime = :appointmentDateTime, @Reason = :reason, @DepartmentId = :departmentId",
     { fullName, email, phone, dateOfBirth, gender, doctorId, appointmentDateTime, reason, departmentId }
@@ -72,7 +72,7 @@ async function doctorIdOf(appt) {
   if (appt.DoctorId != null) return appt.DoctorId;
   const norm = (n) => String(n || "").replace(/^dr\.?\s+/i, "").replace(/\s+/g, " ").trim().toLowerCase();
   const target = norm(appt.DoctorName);
-  const doctors = (await doctorProfiles.list(config.serviceUserId)).map(doctorProfiles.patientView);
+  const doctors = (await doctorProfiles.publicDoctors()).map(doctorProfiles.patientView);
   const hit = doctors.find((d) => norm(`${d.FirstName} ${d.LastName ?? ""}`) === target);
   if (!hit?.DoctorId) throw new ApiError(500, "Could not work out which doctor this appointment is with.");
   return hit.DoctorId;
@@ -100,11 +100,9 @@ async function reschedule(userId, appointmentId, newAppointmentDateTime) {
   return { AppointmentId: Number(appointmentId), AppointmentDateTime: newAppointmentDateTime, Status: "Rescheduled", Message: message };
 }
 
-// Public landing-page list: only id, name and department of active doctors, newest first. usp_Doctor_GetAllDoctors needs a staff
-// user, so it runs as SERVICE_USER_ID; nothing else (email, phone, fees, login) is ever copied out.
+// Public landing-page list: only id, name and department of active doctors, newest first (usp_Doctor_GetPublicDoctors, no login needed).
 async function landingDoctors(departmentId) {
-  if (!config.serviceUserId) throw new ApiError(500, "Set SERVICE_USER_ID in .env (an Admin user id) to serve the landing-page doctor list.");
-  const rows = await doctorProfiles.byDepartment(config.serviceUserId, departmentId);
+  const rows = await doctorProfiles.byDepartment(null, departmentId);
   return rows
     .map((r) => {
       const v = doctorProfiles.patientView(r);

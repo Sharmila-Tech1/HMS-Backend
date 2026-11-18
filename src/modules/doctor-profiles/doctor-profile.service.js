@@ -1,6 +1,6 @@
 const { runSp } = require("../../utils/sp");
 const { ApiError } = require("../../middleware/error.middleware");
-const { groupDoctors } = require("../doctor-availability/doctor-availability.service");
+const { groupDoctors, hhmm } = require("../doctor-availability/doctor-availability.service");
 
 // usp_RegisterDoctor, usp_Doctor_UpdateProfile and usp_Doctor_UpdateOwnProfile all take these
 // (the first two also take @DoctorCode, passed separately). The API field qualificationDegree is sent as @Qualification.
@@ -97,8 +97,29 @@ const DEPT_ID_KEYS = ["departmentId", "DepartmentId", "department_id"];
 const departmentNameOf = (row) => String(pick(row, ...DEPT_NAME_KEYS) ?? "").trim();
 const departmentIdOf = (row) => pick(row, ...DEPT_ID_KEYS);
 
+// usp_Doctor_GetPublicDoctors: no login, no role check, active doctors only (name, department, fee, schedule; no contact details).
+// One row per doctor + slot, folded into one object per doctor with "availability", newest first.
+async function publicDoctors() {
+  const rows = await runSp("EXEC dbo.usp_Doctor_GetPublicDoctors");
+  const doctors = new Map();
+  for (const r of rows) {
+    if (!doctors.has(r.DoctorId)) {
+      const { DoctorId, FirstName, LastName, DepartmentId, DepartmentName, ConsultationFee } = r;
+      doctors.set(r.DoctorId, { DoctorId, FirstName, LastName, DepartmentId, DepartmentName, ConsultationFee, availability: [] });
+    }
+    if (r.AvailableDay) {
+      doctors.get(r.DoctorId).availability.push({
+        DayOfWeek: r.AvailableDay, StartTime: hhmm(r.SlotStartTime), EndTime: hhmm(r.SlotEndTime), SlotMinutes: r.SlotDurationMinutes,
+        ConsultationFee: r.ConsultationFee, EffectiveFromDate: r.EffectiveFromDate, EffectiveToDate: r.EffectiveToDate,
+      });
+    }
+  }
+  return [...doctors.values()].sort((a, b) => b.DoctorId - a.DoctorId);
+}
+
+// loggedInUserId null = the public list (patients and the landing page); a staff id = the full staff list.
 async function allDoctors(loggedInUserId) {
-  const doctors = await list(loggedInUserId);
+  const doctors = loggedInUserId == null ? await publicDoctors() : await list(loggedInUserId);
   // Only a missing column is an error; a doctor whose department is NULL (not assigned yet) just has no department.
   if (doctors.length && doctors.every((d) => !DEPT_ID_KEYS.some((k) => k in d))) {
     throw new ApiError(500, "usp_Doctor_GetAllDoctors returns no departmentId column; ask the DB team to add it.");
@@ -139,4 +160,4 @@ function patientView(doctor) {
   return out;
 }
 
-module.exports = { STAFF_DATES, patientView, departments, byDepartment, list, getOne, create, update, remove, pick, PROFILE_PARAMS };
+module.exports = { STAFF_DATES, publicDoctors, patientView, departments, byDepartment, list, getOne, create, update, remove, pick, PROFILE_PARAMS };

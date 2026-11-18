@@ -1,4 +1,3 @@
-process.env.SERVICE_USER_ID = "2"; // staff user the doctor lists run as
 const request = require("supertest");
 const { sequelize } = require("../src/config/database");
 const { signToken } = require("../src/utils/jwt");
@@ -18,6 +17,12 @@ const row = (doctorId, firstName, lastName, departmentName, extra = {}) => ({
   opdEndTime: "14:00", dutyStatus: "On Duty", isActive: true, ...extra,
 });
 const doctorRows = [row(7, "Radha", "Krishna", "Cardiology"), row(9, "Arjun", "Rao", "Neurology"), row(8, "Sita", "Devi", "Cardiology ")];
+// usp_Doctor_GetPublicDoctors: no login, one row per doctor + slot (a doctor with no slots has AvailableDay null).
+const publicRows = doctorRows.map((d) => ({
+  DoctorId: d.doctorId, FirstName: d.firstName, LastName: d.lastName, DepartmentId: d.departmentId, DepartmentName: d.departmentName,
+  ConsultationFee: d.consultationFee, AvailableDay: "Monday", SlotStartTime: "09:00", SlotEndTime: "13:00", SlotDurationMinutes: 15,
+  EffectiveFromDate: null, EffectiveToDate: null,
+}));
 let appts, slots, calls;
 beforeEach(() => {
   appts = [{ AppointmentId: 81, DoctorId: 28, Status: "Scheduled" }];
@@ -26,6 +31,7 @@ beforeEach(() => {
   jest.spyOn(sequelize, "query").mockImplementation(async (sql) => {
     calls.push(sql);
     if (sql.includes("usp_Doctor_GetAllDoctors")) return doctorRows;
+    if (sql.includes("usp_Doctor_GetPublicDoctors")) return publicRows;
     if (sql.includes("sp_GetPatientAppointments")) return appts;
     if (sql.includes("GetSlots")) return slots;
     if (sql.includes("sp_RescheduleAppointment")) return [{ StatusCode: 200, Message: "Appointment rescheduled successfully." }];
@@ -63,9 +69,9 @@ describe("Patient doctor list APIs", () => {
     const all = await request(app).get(`${API}/doctors?page=1`).set("Authorization", patient);
     expect(all.status).toBe(200);
     expect(all.body.meta).toEqual({ total: 3, page: 1, pageSize: 10, totalPages: 1 });
-    expect(all.body.data[0]).toMatchObject({ DoctorId: 9, FirstName: "Arjun", DepartmentName: "Neurology", DepartmentId: 2, ConsultationFee: 1000, OpdStartTime: "09:00" });
-    expect(sequelize.query.mock.calls.at(-1)[0]).toContain("usp_Doctor_GetAllDoctors");
-    expect(sequelize.query.mock.calls.at(-1)[1].replacements.loggedInUserId).toBe(2);
+    expect(all.body.data[0]).toMatchObject({ DoctorId: 9, FirstName: "Arjun", DepartmentName: "Neurology", DepartmentId: 2, ConsultationFee: 1000 });
+    expect(all.body.data[0].availability).toEqual([expect.objectContaining({ DayOfWeek: "Monday", StartTime: "09:00", EndTime: "13:00", SlotMinutes: 15 })]);
+    expect(sequelize.query.mock.calls.at(-1)[0]).toBe("EXEC dbo.usp_Doctor_GetPublicDoctors"); // no staff user id involved
     for (const d of all.body.data) expect(Object.keys(d)).not.toEqual(expect.arrayContaining(["Email"]));
     expect(JSON.stringify(all.body.data)).not.toMatch(/email|phone|username|userId|registrationNumber/i);
     const one = await request(app).get(`${API}/doctors?departmentId=1&page=1`).set("Authorization", patient);
@@ -146,7 +152,7 @@ describe("DepartmentId is filled from the doctor when the screen omits it", () =
   it("SuperAdmin booking sends the doctor's departmentId", async () => {
     sequelize.query.mockImplementation(async (sql) => {
       if (sql.includes("GetSlots")) return [{ SlotTime: "10:30", SlotStatus: "Available" }];
-      if (sql.includes("usp_Doctor_GetAllDoctors")) return doctorRows;
+      if (sql.includes("usp_Doctor_GetPublicDoctors")) return publicRows;
       return [{ StatusCode: 201, AppointmentId: 1, Message: "Booked." }];
     });
     const res = await request(app).post("/api/v1/superadmin/appointments").set("Authorization", su)

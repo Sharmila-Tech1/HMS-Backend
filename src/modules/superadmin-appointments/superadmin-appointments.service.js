@@ -26,7 +26,7 @@ async function getOne(loggedInUserId, appointmentId) {
 
 async function book(loggedInUserId, { doctorId, patientId, appointmentDateTime, appointmentType, reason, departmentId = null }) {
   await assertSlotAvailable(doctorId, appointmentDateTime);
-  departmentId = await departmentFor(doctorId, departmentId, loggedInUserId);
+  departmentId = await departmentFor(doctorId, departmentId);
   return first(runSp(
     `EXEC dbo.sp_SuperAdmin_BookAppointment @LoggedInUserId = :loggedInUserId, @DoctorId = :doctorId, @PatientId = :patientId, @DepartmentId = :departmentId,
       @AppointmentDateTime = :appointmentDateTime, @AppointmentType = :appointmentType, @Reason = :reason`,

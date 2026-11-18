@@ -4,7 +4,6 @@ const { listPage, paginate, PAGE_KEYS } = require("../../utils/paginate");
 const { success } = require("../../utils/response");
 const { asyncHandler } = require("../../middleware/error.middleware");
 const { byIdOrUsername } = require("../../utils/lookup");
-const config = require("../../config/env");
 
 // Same fields and rules as the registration form (usp_Doctor_UpdateProfile takes every one of them).
 const { profileSchema, toDb } = require("../doctor-registration/doctor-registration.controller").schemas;
@@ -39,8 +38,8 @@ const remove = asyncHandler(async (req, res) => {
 // Form dropdowns: Department, then Attending Doctor for the chosen department.
 const doctorsQuerySchema = Joi.object({ departmentId: Joi.number().integer().positive(), ...PAGE_KEYS });
 
-// Patients may call the dropdown lookups, but the doctor procedure only answers staff: it runs as the configured staff user.
-const asker = (req) => (req.user.roleName === "Patient" ? config.serviceUserId ?? req.user.id : req.user.id);
+// Patients may call the dropdown lookups: they read the public doctor list (null asker); staff read the full list as themselves.
+const asker = (req) => (req.user.roleName === "Patient" ? null : req.user.id);
 
 const departments = asyncHandler(async (req, res) => {
   const data = await service.departments(asker(req));

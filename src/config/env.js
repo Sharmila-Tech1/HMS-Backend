@@ -30,9 +30,6 @@ module.exports = {
   // is the patient's own, then runs the procedure as this staff user. Empty = run it as the patient (works once the DB team lets patients through).
   rescheduleServiceUserId: process.env.RESCHEDULE_SERVICE_USER_ID ? Number(process.env.RESCHEDULE_SERVICE_USER_ID) : null,
 
-  // usp_Doctor_GetAllDoctors only answers SuperAdmin / Admin users. Patient and landing-page doctor lists run it as this staff user
-  // (read-only, and only id/name/speciality/fee style fields are ever returned to the caller). Falls back to RESCHEDULE_SERVICE_USER_ID.
-  serviceUserId: Number(process.env.SERVICE_USER_ID || process.env.RESCHEDULE_SERVICE_USER_ID) || null,
 
   bcryptSaltRounds: Number(process.env.BCRYPT_SALT_ROUNDS) || 10,
 

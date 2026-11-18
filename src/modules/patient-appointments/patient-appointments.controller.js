@@ -1,7 +1,6 @@
 const Joi = require("joi");
 const service = require("./patient-appointments.service");
 const doctorProfiles = require("../doctor-profiles/doctor-profile.service");
-const config = require("../../config/env");
 const { paginate } = require("../../utils/paginate");
 const { success } = require("../../utils/response");
 const { asyncHandler } = require("../../middleware/error.middleware");
@@ -64,9 +63,8 @@ const reschedule = asyncHandler(async (req, res) => {
   return success(res, { data, message: data.Message });
 });
 
-// usp_Doctor_GetAllDoctors only answers staff, so the doctor lists run as the configured staff user (SERVICE_USER_ID).
-// Patients only get doctorProfiles.patientView(): never the doctor's email, phone, username, user id or registration number.
-const asker = (req) => config.serviceUserId ?? req.user.id;
+// The doctor lists read usp_Doctor_GetPublicDoctors (null asker), which has no contact details; patientView() is a second filter.
+const asker = () => null;
 
 const doctorDepartments = asyncHandler(async (req, res) => {
   const data = await doctorProfiles.departments(asker(req));

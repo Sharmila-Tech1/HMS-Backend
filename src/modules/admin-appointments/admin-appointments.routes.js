@@ -27,7 +27,7 @@ router.post("/", validate(bookSchema), asyncHandler(async (req, res) => {
   if (!patient.UserId) {
     throw new ApiError(400, "This patient has no login account (booked as a guest from the landing page), so Admin can't book for them here.");
   }
-  const data = await appointments.book(patient.UserId, slot, req.user.id); // the admin looks up the doctor's department
+  const data = await appointments.book(patient.UserId, slot);
   return success(res, { data, message: data?.Message || "Appointment booked.", status: 201 });
 }));
 
