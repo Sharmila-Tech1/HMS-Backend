@@ -13,7 +13,7 @@ const profileSchema = Joi.object({
   email: optional(Joi.string().trim().lowercase().email().max(150)),
   gender: Joi.string().valid("Male", "Female", "Other").required(),
   dateOfBirth: Joi.date().iso().max("now").raw().required(), // raw: pass "YYYY-MM-DD" through, not a Date object
-  bloodGroup: optional(Joi.string().valid("A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-")),
+  bloodGroup: Joi.string().valid("A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-").required(), // sp_UpdatePatientProfile rejects NULL
   address: Joi.string().trim().max(500).required(),
   height: optional(Joi.number().positive().max(300)), // cm
   weight: optional(Joi.number().positive().max(500)), // kg

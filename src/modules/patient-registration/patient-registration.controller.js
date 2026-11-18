@@ -17,6 +17,8 @@ const registerSchema = profileSchema.keys({
   relativeName: Joi.string().trim().max(100).required(),
   relativeRelationship: Joi.string().trim().max(50).required(),
   relativePhone: Joi.string().trim().max(20).required(),
+  // ponytail: still optional here (only sp_UpdatePatientProfile is known to require it); make it required if sp_RegisterPatient does too.
+  bloodGroup: profileSchema.extract("bloodGroup").optional().allow(null).default(null),
   // Clinical intake: not stored yet (no DB column)
   department: optional(Joi.string().trim().max(100)),
   doctorId: optional(Joi.number().integer().positive()),

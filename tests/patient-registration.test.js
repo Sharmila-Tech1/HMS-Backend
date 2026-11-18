@@ -93,7 +93,7 @@ describe("patient registration (sp_RegisterPatient)", () => {
   it("PUT /patient-profile now sends the relative fields to sp_UpdatePatientProfile", async () => {
     const { username, password, department, doctorId, admissionType, chiefComplaint, ...profile } = form;
     query.mockResolvedValue([{ StatusCode: 200, Message: "Patient profile updated successfully." }]);
-    const res = await request(app).put("/api/v1/patient-profile").set("Authorization", patient).send(profile);
+    const res = await request(app).put("/api/v1/patient-profile").set("Authorization", patient).send({ ...profile, bloodGroup: "O+" });
     expect(res.status).toBe(200);
     const [sql, { replacements }] = query.mock.calls[0];
     expect(sql).toContain("@RelativeName = :relativeName, @RelativeRelationship = :relativeRelationship, @RelativePhone = :relativePhone");

@@ -45,11 +45,11 @@ describe("/api/v1/patient-profile", () => {
     expect(query).not.toHaveBeenCalled();
   });
 
-  it("requires the fields the procedures require (dateOfBirth, gender, address)", async () => {
-    const { dateOfBirth, gender, address, ...rest } = profile;
+  it("requires the fields the procedures require (dateOfBirth, gender, address, bloodGroup)", async () => {
+    const { dateOfBirth, gender, address, bloodGroup, ...rest } = profile;
     const res = await request(app).put("/api/v1/patient-profile").set("Authorization", patientToken).send(rest);
     expect(res.status).toBe(422);
-    expect(res.body.errors.map((e) => e.field).sort()).toEqual(["address", "dateOfBirth", "gender"]);
+    expect(res.body.errors.map((e) => e.field).sort()).toEqual(["address", "bloodGroup", "dateOfBirth", "gender"]);
     expect(query).not.toHaveBeenCalled();
   });
 
