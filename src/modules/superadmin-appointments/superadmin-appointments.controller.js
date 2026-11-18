@@ -32,8 +32,8 @@ const bookSchema = Joi.object({
   departmentId: patientAppointments.schemas.departmentId, // @DepartmentId of sp_SuperAdmin_BookAppointment
   reason: Joi.string().trim().max(500).allow(null, "").default(null),
 });
-const rescheduleSchema = Joi.object({ newAppointmentDateTime: dateTime.required() });
 const statusSchema = Joi.object({ status: status.required() });
+const rescheduleSchema = patientAppointments.schemas.rescheduleSchema; // { newAppointmentDateTime }
 
 const reply = (res, data, fallback, status = 200) => success(res, { data, message: data?.Message || fallback, status });
 
@@ -46,10 +46,10 @@ const getOne = asyncHandler(async (req, res) => reply(res, await service.getOne(
 
 const book = asyncHandler(async (req, res) => reply(res, await service.book(req.user.id, req.body), "Appointment booked.", 201));
 
-const reschedule = asyncHandler(async (req, res) =>
-  reply(res, await service.reschedule(req.user.id, req.params.id, req.body.newAppointmentDateTime), "Appointment rescheduled."));
-
 const setStatus = asyncHandler(async (req, res) =>
   reply(res, await service.setStatus(req.user.id, req.params.id, req.body.status), "Appointment status updated."));
 
-module.exports = { list, getOne, book, reschedule, setStatus, STATUSES, schemas: { listQuerySchema, idParamSchema, bookSchema, rescheduleSchema, statusSchema } };
+const reschedule = asyncHandler(async (req, res) =>
+  reply(res, await service.reschedule(req.user.id, req.params.id, req.body.newAppointmentDateTime), "Appointment rescheduled successfully."));
+
+module.exports = { list, getOne, book, setStatus, reschedule, STATUSES, schemas: { listQuerySchema, idParamSchema, bookSchema, statusSchema, rescheduleSchema } };
