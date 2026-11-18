@@ -63,7 +63,7 @@ Send `Authorization: Bearer <token>` on every route except logins, patient regis
 | GET | `/patient-appointments/landing-doctors[?departmentId=]` | public | vw_Doctors (id, name, department only) |
 | GET | `/patient-appointments/doctors/departments` | Patient | usp_Doctor_GetAllDoctors |
 | GET | `/patient-appointments/doctors?departmentId=&page=&pageSize=` | Patient | usp_Doctor_GetAllDoctors (10 per page, no email/phone/login fields) |
-| PATCH | `/patient-appointments/:id/reschedule` | Patient | sp_RescheduleAppointment (own appointment, free slot; set RESCHEDULE_SERVICE_USER_ID in .env) |
+| PATCH | `/patient-appointments/:id/reschedule` | Patient | sp_RescheduleAppointment (own appointment, free slot; runs as the patient, no service user needed) |
 | GET | `/doctors/departments`, `/doctors?departmentId=` | SuperAdmin, Admin, Patient | usp_Doctor_GetAllDoctors |
 | GET | `/doctor-availability/:doctorId/slots?date=` | any signed-in user | usp_DoctorAvailability_GetSlots |
 | POST | `/admin/appointments` | Admin | sp_BookAppointment (patient's UserId) |
@@ -78,7 +78,6 @@ Send `Authorization: Bearer <token>` on every route except logins, patient regis
 | GET | `/superadmin/appointments[?fromDate=&toDate=&doctorId=&patientId=&status=]` | SuperAdmin | sp_SuperAdmin_GetAppointments |
 | GET | `/superadmin/appointments/:id` | SuperAdmin | sp_SuperAdmin_GetAppointmentById |
 | POST | `/superadmin/appointments` | SuperAdmin | sp_SuperAdmin_BookAppointment |
-| PATCH | `/superadmin/appointments/:id/reschedule` | SuperAdmin | sp_RescheduleAppointment |
 | PATCH | `/superadmin/appointments/:id/status` | SuperAdmin | sp_UpdateAppointmentStatus |
 | POST | `/patient-appointments/book-from-landing` | — | sp_BookAppointmentFromLandingPage (public landing-page booking: fullName, email, phone, dateOfBirth, gender, doctorId, appointmentDateTime, reason) |
 | POST | `/patient-appointments` | Patient | sp_BookAppointment |

@@ -1,6 +1,5 @@
 const { runSp } = require("../../utils/sp");
 const { ApiError } = require("../../middleware/error.middleware");
-const config = require("../../config/env");
 const availability = require("../doctor-availability/doctor-availability.service");
 const doctorProfiles = require("../doctor-profiles/doctor-profile.service");
 
@@ -94,7 +93,7 @@ async function reschedule(userId, appointmentId, newAppointmentDateTime) {
   });
   const row = await first(runSp(
     "EXEC dbo.sp_RescheduleAppointment @LoggedInUserId = :actor, @AppointmentId = :appointmentId, @NewAppointmentDateTime = :newAppointmentDateTime",
-    { actor: config.rescheduleServiceUserId ?? userId, appointmentId, newAppointmentDateTime }
+    { actor: userId, appointmentId, newAppointmentDateTime }
   ));
   const message = row?.Message || "Appointment rescheduled successfully.";
   return { AppointmentId: Number(appointmentId), AppointmentDateTime: newAppointmentDateTime, Status: "Rescheduled", Message: message };
