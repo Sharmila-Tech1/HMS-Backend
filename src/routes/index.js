@@ -28,6 +28,15 @@ router.use("/patient-profile", require("../modules/patient-profile/patient-profi
 
 router.use("/pharmacist-profile", pharmacist.selfRouter);
 router.use("/superadmin/pharmacists", pharmacist.superAdminRouter);
+// Pharmacy modules
+router.use("/pharmacy-inventory", require("../modules/pharmacy-inventory/pharmacy-inventory.routes"));
+
+router.use("/pharmacy-purchase-orders", require("../modules/pharmacy-purchase-orders/pharmacy-purchase-orders.routes"));
+
+router.use("/pharmacy-expiry", require("../modules/pharmacy-expiry/pharmacy-expiry.routes"));
+
+router.use("/pharmacy-stock-alerts", require("../modules/pharmacy-stock-alerts/pharmacy-stock-alerts.routes"));
+
 router.use("/superadmin/appointments", require("../modules/superadmin-appointments/superadmin-appointments.routes"));
 router.use("/admin/appointments", require("../modules/admin-appointments/admin-appointments.routes"));
 router.use("/superadmin/search", searchRouter); // one search over users, patients, doctors, pharmacists, appointments
