@@ -15,6 +15,14 @@ describe("/admin/pharmacists (read only)", () => {
     expect(q.mock.calls[0][1].replacements.loggedInUserId).toBe(2);
     expect((await request(app).get("/api/v1/admin/pharmacists/7").set("Authorization", as("Admin"))).status).toBe(200);
   });
+  it("rows carry ShiftStartTime and ShiftEndTime as HH:mm, list and single", async () => {
+    const row = { StatusCode: 200, PharmacistId: 7, ShiftStartTime: new Date("1970-01-01T09:00:00Z"), ShiftEndTime: new Date("1970-01-01T17:30:00Z") };
+    jest.spyOn(sequelize, "query").mockResolvedValue([row]);
+    const list = await request(app).get("/api/v1/admin/pharmacists").set("Authorization", as("Admin"));
+    expect(list.body.data[0]).toMatchObject({ ShiftStartTime: "09:00", ShiftEndTime: "17:30" });
+    const one = await request(app).get("/api/v1/admin/pharmacists/7").set("Authorization", as("Admin"));
+    expect(one.body.data).toMatchObject({ ShiftStartTime: "09:00", ShiftEndTime: "17:30" });
+  });
   it("others are refused, and Admin cannot edit", async () => {
     jest.spyOn(sequelize, "query").mockResolvedValue([]);
     for (const t of ["Doctor", "Patient", "Pharmacist"]) expect((await request(app).get("/api/v1/admin/pharmacists").set("Authorization", as(t))).status).toBe(403);
