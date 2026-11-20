@@ -8,7 +8,7 @@ const { byIdOrUsername } = require("../../utils/lookup");
 const adminProfile = require("../admin-profile/admin-profile.service");
 const appointments = require("../patient-appointments/patient-appointments.service");
 const superAdmin = require("../superadmin-appointments/superadmin-appointments.controller");
-const { bookSchema, listQuerySchema, idParamSchema, rescheduleSchema } = superAdmin.schemas;
+const { bookSchema, listQuerySchema, idParamSchema, rescheduleSchema, statusSchema } = superAdmin.schemas;
 
 // Admin books for a patient. sp_SuperAdmin_BookAppointment is SuperAdmin-only, so this reuses the portal procedure
 // sp_BookAppointment, keyed by the patient's login UserId (resolved like PUT /admin-profile/patients/:key).
@@ -20,6 +20,9 @@ router.use(requireTokenRole("Admin"));
 // The procedures must allow the Admin role too (sp_SuperAdmin_GetAppointments / ...ById check SuperAdmin only today), otherwise this returns 403.
 router.get("/", validate(listQuerySchema, { source: "query" }), superAdmin.list);
 router.get("/:id", validate(idParamSchema, { source: "params" }), superAdmin.getOne);
+
+// Cancel / Complete = the SuperAdmin handler (sp_UpdateAppointmentStatus accepts Admin and SuperAdmin).
+router.patch("/:id/status", validate(idParamSchema, { source: "params" }), validate(statusSchema), superAdmin.setStatus);
 
 // Reschedule = the SuperAdmin handler too (sp_RescheduleAppointment accepts Admin and SuperAdmin).
 router.patch("/:id/reschedule", validate(idParamSchema, { source: "params" }), validate(rescheduleSchema), superAdmin.reschedule);

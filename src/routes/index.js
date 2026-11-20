@@ -28,6 +28,7 @@ router.use("/patient-profile", require("../modules/patient-profile/patient-profi
 
 router.use("/pharmacist-profile", pharmacist.selfRouter);
 router.use("/superadmin/pharmacists", pharmacist.superAdminRouter);
+router.use("/admin/pharmacists", pharmacist.adminRouter);
 // Pharmacy modules
 router.use("/pharmacy-inventory", require("../modules/pharmacy-inventory/pharmacy-inventory.routes"));
 

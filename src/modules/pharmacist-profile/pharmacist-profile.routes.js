@@ -25,4 +25,10 @@ superAdminRouter.put("/", validate(createSchema), controller.update); // body us
 superAdminRouter.get("/:id", byId, controller.getById);
 superAdminRouter.put("/:id", byId, validate(superAdminUpdateSchema), controller.updateById);
 
-module.exports = { registerRouter, selfRouter, superAdminRouter };
+// /admin/pharmacists: Admin and SuperAdmin, read only (list and view). Changes stay with the SuperAdmin.
+const adminRouter = Router();
+adminRouter.use(requireTokenRole("Admin", "SuperAdmin"));
+adminRouter.get("/", listable, controller.list);
+adminRouter.get("/:id", byId, controller.getById);
+
+module.exports = { registerRouter, selfRouter, superAdminRouter, adminRouter };
