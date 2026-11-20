@@ -1,10 +1,8 @@
 const { runSp } = require("../../utils/sp");
 
-// The DB team's inventory procedures (Inventory_Module_Final_SPs.sql). Every one checks that
-// @LoggedInUserId is an active Pharmacist / Admin / SuperAdmin, except sp_GetStorageLocations and
-// sp_GetInventorySummary (no parameters), which rely on the route's role guard.
-// sp_CreateMedicine / sp_UpdateMedicine / sp_AdjustStock write their own audit entry via
-// sp_LogPharmacyActivity, so the API never logs those a second time.
+// Inventory stored procedures require @LoggedInUserId.
+// The authenticated user ID is passed from the controller to the service.
+// Route middleware also restricts access to authorized roles.
 
 const first = async (promise) => (await promise)[0];
 const bit = (value) => (value ? 1 : 0);
@@ -25,7 +23,12 @@ function suppliers(loggedInUserId, { search, status }) {
   );
 }
 
-const storageLocations = () => runSp("EXEC dbo.sp_GetStorageLocations");
+// const storageLocations = () => runSp("EXEC dbo.sp_GetStorageLocations");
+const storageLocations = (loggedInUserId) =>
+  runSp(
+    "EXEC dbo.sp_GetStorageLocations @LoggedInUserId = :loggedInUserId",
+    { loggedInUserId }
+  );
 
 // "+ Add new" on the Add Medicine form (DB team's sp_CreateMedicineCategory / sp_CreateDosageForm /
 // sp_CreateSupplier). A duplicate comes back as a 409 row
@@ -60,8 +63,14 @@ function createDosageForm(loggedInUserId, { dosageForm }) {
   ));
 }
 
-const summary = () => first(runSp("EXEC dbo.sp_GetInventorySummary"));
-
+// const summary = () => first(runSp("EXEC dbo.sp_GetInventorySummary"));
+const summary = (loggedInUserId) =>
+  first(
+    runSp(
+      "EXEC dbo.sp_GetInventorySummary @LoggedInUserId = :loggedInUserId",
+      { loggedInUserId }
+    )
+  );
 // Paged list; every row carries total_rows (COUNT(*) OVER()), moved into meta here.
 async function medicines(loggedInUserId, filters) {
   const rows = await runSp(

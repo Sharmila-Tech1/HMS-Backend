@@ -8,7 +8,9 @@ const query = (schema) => validate(schema, { source: "query" });
 const byId = validate(s.idParamSchema, { source: "params" });
 
 // /pharmacy-inventory: Pharmacist, Admin, SuperAdmin (same roles the procedures allow).
-// The guard matters most for /storage-locations and /summary, whose procedures take no user id.
+// The guard matters most for /storage-locations and /summary, whose procedures take no user id.(old one)
+// Pharmacy Inventory routes are restricted to Pharmacist, Admin, and SuperAdmin.
+// Controllers pass the authenticated user ID to stored procedures.
 const router = Router();
 router.use(requireTokenRole("Pharmacist", "Admin", "SuperAdmin"));
 

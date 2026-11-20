@@ -163,11 +163,15 @@ const createSupplier = asyncHandler(async (req, res) => {
   return success(res, { data, message: data?.message || data?.Message || "Supplier added.", status: 201 });
 });
 const suppliers = list(service.suppliers, "supplier(s)");
-const storageLocations = list(() => service.storageLocations(), "storage location(s)");
+// const storageLocations = list(() => service.storageLocations(), "storage location(s)");
+const storageLocations = list(service.storageLocations, "storage location(s)");
 const batches = list(service.batches, "batch(es)");
 const stockMovements = list(service.stockMovements, "stock movement(s)");
 
-const summary = asyncHandler(async (req, res) => success(res, { data: await service.summary() }));
+// const summary = asyncHandler(async (req, res) => success(res, { data: await service.summary() }));
+const summary = asyncHandler(async (req, res) =>
+  success(res, { data: await service.summary(req.user.id) })
+);
 
 const medicines = asyncHandler(async (req, res) => {
   const { items, meta } = await service.medicines(req.user.id, req.query);
