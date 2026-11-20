@@ -78,6 +78,10 @@ async function runSp(sql, replacements = {}, options = {}) {
   } catch (err) {
     const { number, message } = err.original || {};
 
+    // THROW "403: Access denied..." (the prescription procedures): the number prefix is the HTTP status.
+    const coded = /^([45]\d\d):\s*([\s\S]*)$/.exec(message || "");
+    if (coded) throw new ApiError(Number(coded[1]), coded[2]);
+
     // Re-throw non-user-defined SQL errors.
     if (!(number >= 50000)) {
       throw err;
