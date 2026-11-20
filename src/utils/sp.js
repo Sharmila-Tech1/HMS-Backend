@@ -25,6 +25,9 @@ async function runSp(sql, replacements = {}, options = {}) {
   try {
     rows = await sequelize.query(sql, { replacements, type: QueryTypes.SELECT, ...options });
   } catch (err) {
+    // THROW "403: Access denied..." (the prescription procedures): the number prefix is the HTTP status.
+    const coded = /^([45]\d\d):\s*([\s\S]*)$/.exec(err.original?.message || "");
+    if (coded) throw new ApiError(Number(coded[1]), coded[2]);
     if (err.original?.number !== 50000) throw err;
     const { message } = err.original;
     throw new ApiError(raiserrorStatus(message), message);

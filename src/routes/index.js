@@ -36,6 +36,9 @@ router.use("/superadmin/search", searchRouter); // one search over users, patien
 router.use("/patient-appointments", require("../modules/patient-appointments/patient-appointments.routes"));
 router.use("/doctor-appointments", require("../modules/doctor-appointments/doctor-appointments.routes"));
 router.use("/patient-documents", require("../modules/patient-documents/patient-documents.routes"));
+const prescriptions = require("../modules/prescriptions/prescriptions.routes");
+router.use("/doctor-prescriptions", prescriptions.doctorRouter);
+router.use("/patient-prescriptions", prescriptions.patientRouter);
 
 router.get("/health", (req, res) => res.json({ success: true, message: "CareSphere API is healthy." }));
 
