@@ -2,18 +2,19 @@ const Joi = require("joi");
 const service = require("./doctor-registration.service");
 const { success } = require("../../utils/response");
 const { asyncHandler } = require("../../middleware/error.middleware");
+const { dateParam } = require("../../utils/date");
 const { createAccountSchema } = require("../accounts/accounts.controller").schemas;
 
 const optional = (schema) => schema.allow(null, "").empty("").default(null);
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const time = Joi.string().pattern(/^([01]\d|2[0-3]):[0-5]\d$/).messages({ "string.pattern.base": "{#label} must be HH:mm (24-hour)." });
 
-// The form's doctor details. Lengths mirror the sp_Doctor_* parameters.
+// The form's doctor details. Lengths mirror the usp_Doctor_* parameters.
 const profileFields = {
   firstName: Joi.string().trim().max(50).required(),
   lastName: optional(Joi.string().trim().max(50)),
   gender: Joi.string().valid("Male", "Female", "Other").required(),
-  specialization: Joi.string().trim().max(100).required(),
+  departmentId: Joi.number().integer().positive().required(), // the doctor's department (@DepartmentId; was the specialization text)
   yearsOfExperience: Joi.number().integer().min(0).max(70).required(),
   qualificationDegree: Joi.string().trim().max(255).required(),
   phone: Joi.string().trim().max(20).required(),
@@ -23,15 +24,18 @@ const profileFields = {
   opdStartTime: optional(time), // "09:00"
   opdEndTime: optional(time), // "14:00"
   opdCabin: optional(Joi.string().trim().max(50)),
-  dutyStatus: optional(Joi.string().trim().max(30)),
+  dutyStatus: optional(Joi.string().valid("On Duty", "Available", "In Surgery", "Off Duty")), // the Doctors table only accepts these
   registrationNumber: optional(Joi.string().trim().max(50)),
+  dateOfJoining: optional(dateParam), // DD/MM/YYYY or YYYY-MM-DD; only usp_Doctor_CreateProfile / UpdateProfile take it
+  endOfWorkingDate: optional(dateParam), // same
+  doctorCode: optional(Joi.string().trim().max(50)), // generated on registration when omitted; kept as-is on update when omitted
 };
 
-// The database stores days as text ("Mon,Tue,Wed") and the OPD timing as one "HH:mm-HH:mm" shift string.
-const toDb = ({ availableDays, opdStartTime, opdEndTime, ...rest }) => ({
+// The database stores days as text ("Mon,Tue,Wed") and calls the degree @Qualification; the OPD times go through as they are.
+const toDb = ({ availableDays, qualificationDegree, ...rest }) => ({
   ...rest,
+  qualification: qualificationDegree,
   availableDays: availableDays.length ? availableDays.join(",") : null,
-  shiftTime: opdStartTime && opdEndTime ? `${opdStartTime}-${opdEndTime}` : null,
 });
 const endAfterStart = (v, helpers) =>
   (v.opdStartTime && v.opdEndTime && v.opdEndTime <= v.opdStartTime ? helpers.message("opdEndTime must be after opdStartTime.") : v);

@@ -11,23 +11,45 @@ let query;
 beforeEach(() => { query = jest.spyOn(sequelize, "query"); });
 afterEach(() => jest.restoreAllMocks());
 
+// Booking checks the doctor's slots first (usp_DoctorAvailability_GetSlots), then books.
+const SLOTS = [{ SlotTime: "10:30", SlotStatus: "Available" }, { SlotTime: "10:45", SlotStatus: "Booked" }];
+const withSlots = (query, bookingRows) => query.mockImplementation(async (sql) => (sql.includes("GetSlots") ? SLOTS : bookingRows));
+
 describe("/api/v1/patient-appointments", () => {
-  const booking = { doctorId: 1, appointmentDateTime: "2030-01-15T10:30", reason: "Fever" };
+  const booking = { doctorId: 1, appointmentDateTime: "2030-01-15T10:30", reason: "Fever", departmentId: 1 }; // departmentId sent: no doctor-list lookup
 
   it("books for the token's patient, ignoring any userId in the body", async () => {
-    query.mockResolvedValue([{ StatusCode: 201, AppointmentId: "7", Message: "Appointment booked successfully." }]);
+    withSlots(query, [{ StatusCode: 201, AppointmentId: "7", Message: "Appointment booked successfully." }]);
     const res = await request(app).post("/api/v1/patient-appointments").set("Authorization", patientToken).send({ ...booking, userId: 99 });
     expect(res.status).toBe(201);
     expect(res.body.data.AppointmentId).toBe("7");
-    expect(query.mock.calls[0][0]).toContain("EXEC dbo.sp_BookAppointment @UserId = :userId");
-    expect(query.mock.calls[0][1].replacements).toEqual({ userId: 8, doctorId: 1, appointmentDateTime: "2030-01-15T10:30:00", reason: "Fever" });
+    expect(query.mock.calls[0][0]).toContain("GetSlots");
+    expect(query.mock.calls[1][0]).toContain("EXEC dbo.sp_BookAppointment @UserId = :userId");
+    expect(query.mock.calls[1][1].replacements).toEqual({ userId: 8, doctorId: 1, appointmentDateTime: "2030-01-15T10:30:00", appointmentType: "OPD", reason: "Fever", departmentId: 1 });
+  });
+
+  it("sends the chosen appointmentType and rejects one the table does not allow", async () => {
+    withSlots(query, [{ StatusCode: 201, AppointmentId: "8" }]);
+    const ok = await request(app).post("/api/v1/patient-appointments").set("Authorization", patientToken).send({ ...booking, appointmentType: "Follow Up" });
+    expect(ok.status).toBe(201);
+    expect(query.mock.calls[1][1].replacements.appointmentType).toBe("Follow Up");
+    const bad = await request(app).post("/api/v1/patient-appointments").set("Authorization", patientToken).send({ ...booking, appointmentType: "Surgery" });
+    expect(bad.status).toBe(422);
   });
 
   it("passes the SP's 409 (slot taken) through", async () => {
-    query.mockResolvedValue([{ StatusCode: 409, Message: "This time slot is already booked. Please choose another." }]);
+    withSlots(query, [{ StatusCode: 409, Message: "This time slot is already booked. Please choose another." }]);
     const res = await request(app).post("/api/v1/patient-appointments").set("Authorization", patientToken).send(booking);
     expect(res.status).toBe(409);
     expect(res.body.message).toMatch(/already booked/);
+  });
+
+  it("refuses a booked slot or a time that is not a slot, without calling the booking SP", async () => {
+    withSlots(query, [{ StatusCode: 201 }]);
+    const taken = await request(app).post("/api/v1/patient-appointments").set("Authorization", patientToken).send({ ...booking, appointmentDateTime: "2030-01-15T10:45" });
+    const off = await request(app).post("/api/v1/patient-appointments").set("Authorization", patientToken).send({ ...booking, appointmentDateTime: "2030-01-15T10:40" });
+    expect([taken.status, off.status]).toEqual([409, 409]);
+    expect(query.mock.calls.every(([sql]) => sql.includes("GetSlots"))).toBe(true);
   });
 
   it("rejects a malformed date-time before calling the database", async () => {
@@ -129,7 +151,7 @@ describe("POST /api/v1/patient-appointments/book-from-landing (public)", () => {
   const url = "/api/v1/patient-appointments/book-from-landing";
   const form = {
     fullName: "Daniel Kumar", email: "Daniel@Gmail.com", phone: "8989898989", dateOfBirth: "1990-01-01",
-    gender: "Male", doctorId: 4, appointmentDateTime: "2030-01-15T10:30", reason: "Headache",
+    gender: "Male", doctorId: 4, appointmentDateTime: "2030-01-15T10:30", reason: "Headache", departmentId: 3,
   };
 
   it("books without a token, sending every SP parameter", async () => {
@@ -140,10 +162,17 @@ describe("POST /api/v1/patient-appointments/book-from-landing (public)", () => {
     const [sql, { replacements }] = query.mock.calls[0];
     expect(sql).toMatch(/^EXEC dbo\.sp_BookAppointmentFromLandingPage /);
     expect([...sql.matchAll(/@(\w+)\s*=/g)].map((m) => m[1]))
-      .toEqual(["FullName", "Email", "Phone", "DateOfBirth", "Gender", "DoctorId", "AppointmentDateTime", "Reason"]);
+      .toEqual(["FullName", "Email", "Phone", "DateOfBirth", "Gender", "DoctorId", "AppointmentDateTime", "Reason", "DepartmentId"]);
     expect(replacements).toEqual({ ...form, email: "daniel@gmail.com", appointmentDateTime: "2030-01-15T10:30:00" });
   });
 
+
+  it("email is optional (sent as null)", async () => {
+    query.mockResolvedValue([{ StatusCode: 201, AppointmentId: "14" }]);
+    const { email, ...noEmail } = form;
+    expect((await request(app).post(url).send(noEmail)).status).toBe(201);
+    expect(query.mock.calls[0][1].replacements.email).toBeNull();
+  });
 
   it("reason is optional (sent as null)", async () => {
     query.mockResolvedValue([{ StatusCode: 201, AppointmentId: "13" }]);

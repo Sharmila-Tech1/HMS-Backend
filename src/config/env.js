@@ -26,6 +26,8 @@ module.exports = {
     expiresIn: process.env.JWT_EXPIRES_IN || "8h",
   },
 
+
+
   bcryptSaltRounds: Number(process.env.BCRYPT_SALT_ROUNDS) || 10,
 
   // comma-separated list, e.g. CORS_ORIGIN=http://localhost:5173,http://192.168.0.41:5173

@@ -8,13 +8,12 @@ const { ApiError } = require("../../middleware/error.middleware");
 /**
  * Account stored procedures per role. Adding a role (e.g. Nurse) is one entry here + one line in routes/index.js.
  * createdBy: token roles allowed to create the account; null = public self-registration.
- * No loginSp = no /login route (Admin logs in via /auth/admin-login).
+ * No loginSp = no /login route.
  */
 const ROLES = {
   Patient: { createSp: "sp_CreatePatientAccount", loginSp: "sp_GetPatientForLogin", createdBy: null },
-  Doctor: { createSp: "sp_CreateDoctorAccount", loginSp: "sp_GetDoctorForLogin", createdBy: ["SuperAdmin"] },
+  Doctor: { createSp: "usp_CreateDoctorAccount", loginSp: "usp_GetDoctorForLogin", createdBy: ["SuperAdmin"] },
   Pharmacist: { createSp: "sp_CreatePharmacistAccount", loginSp: "sp_GetPharmacistForLogin", createdBy: ["SuperAdmin"] },
-  Admin: { createSp: "sp_CreateAdminAccount", createdBy: ["SuperAdmin"] },
 };
 
 // Reads a column regardless of naming style or case (PasswordHash / password_hash / PASSWORDHASH, UserId / UserID).

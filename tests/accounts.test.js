@@ -11,14 +11,11 @@ describe("account register/login", () => {
   beforeEach(() => { query = jest.spyOn(sequelize, "query"); });
   afterEach(() => jest.restoreAllMocks());
 
-  it("requires a SuperAdmin token to create an admin, passing the creator's id", async () => {
-    expect((await request(app).post("/api/v1/admin-auth/register").send({ username: "admin1", email: "p@x.com", password: "Admin@123" })).status).toBe(401);
-
-    query.mockResolvedValue([{ StatusCode: 201, Message: "Admin account created." }]);
+  it("admin account creation (POST /admin-auth/register) is gone", async () => {
     const res = await request(app).post("/api/v1/admin-auth/register").set("Authorization", superAdminToken)
       .send({ username: "admin1", email: "p@x.com", password: "Admin@123" });
-    expect(res.status).toBe(201);
-    expect(query.mock.calls[0][1].replacements.createdByUserId).toBe(8);
+    expect(res.status).toBe(404);
+    expect(query).not.toHaveBeenCalled();
   });
 
   it("logs a doctor in with a token for their user id and never returns the hash", async () => {

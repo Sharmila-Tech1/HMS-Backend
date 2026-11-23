@@ -10,7 +10,7 @@ const doctor = `Bearer ${signToken({ sub: 60, roleName: "Doctor" })}`;
 
 // Exactly what the Doctor Registration form collects.
 const form = {
-  firstName: "Radhakrishnan", lastName: "K", gender: "Male", specialization: "Cardiology", yearsOfExperience: 10,
+  firstName: "Radhakrishnan", lastName: "K", gender: "Male", departmentId: 3, yearsOfExperience: 10,
   qualificationDegree: "MBBS, MD (Medicine), DM (Cardiology)", phone: "9876543210", email: "Radha.K@LunarHospitals.in",
   consultationFee: 1000, opdCabin: "OPD Suite 201", dutyStatus: "On Duty",
   availableDays: ["Mon", "Tue", "Wed", "Thu", "Fri"], opdStartTime: "09:00", opdEndTime: "14:00",
@@ -18,15 +18,15 @@ const form = {
 };
 const { username, password, ...profile } = form;
 
-// Every parameter sp_RegisterDoctor / sp_Doctor_UpdateProfile / sp_UpdateDoctorOwnProfile take, as the API sends them.
+// Every shared parameter sp_RegisterDoctor / usp_Doctor_UpdateProfile / usp_Doctor_UpdateOwnProfile take, as the API sends them.
 const dbProfile = {
   firstName: "Radhakrishnan", lastName: "K", gender: "Male", phone: "9876543210", email: "radha.k@lunarhospitals.in",
-  qualificationDegree: "MBBS, MD (Medicine), DM (Cardiology)", specialization: "Cardiology", yearsOfExperience: 10,
-  consultationFee: 1000, availableDays: "Mon,Tue,Wed,Thu,Fri", shiftTime: "09:00-14:00",
-  opdCabin: "OPD Suite 201", dutyStatus: "On Duty", registrationNumber: "KMC/84210/2014",
+  qualification: "MBBS, MD (Medicine), DM (Cardiology)", departmentId: 3, yearsOfExperience: 10,
+  consultationFee: 1000, availableDays: "Mon,Tue,Wed,Thu,Fri", opdStartTime: "09:00", opdEndTime: "14:00",
+  opdCabin: "OPD Suite 201", dutyStatus: "On Duty", registrationNumber: "KMC/84210/2014", dateOfJoining: null, endOfWorkingDate: null, // the joining / last working dates: sent to sp_RegisterDoctor, CreateProfile and UpdateProfile (not UpdateOwnProfile)
 };
-const PARAMS = ["FirstName", "LastName", "Gender", "Phone", "Email", "QualificationDegree", "Specialization", "YearsOfExperience",
-  "ConsultationFee", "AvailableDays", "ShiftTime", "OpdCabin", "DutyStatus", "RegistrationNumber"];
+const PARAMS = ["FirstName", "LastName", "Gender", "Phone", "Email", "Qualification", "DepartmentId", "YearsOfExperience",
+  "ConsultationFee", "AvailableDays", "OpdStartTime", "OpdEndTime", "OpdCabin", "DutyStatus", "RegistrationNumber"];
 const paramsOf = (sql) => [...sql.matchAll(/@(\w+)\s*=/g)].map((m) => m[1]);
 
 describe("doctor registration (SuperAdmin) + doctor's own profile", () => {
@@ -45,9 +45,9 @@ describe("doctor registration (SuperAdmin) + doctor's own profile", () => {
     expect(res.body.data).toMatchObject({ DoctorId: "12", UserId: "60", Username: "radhakrishnan.k" });
     expect(query).toHaveBeenCalledTimes(1);
     expect(query.mock.calls[0][0]).toContain("EXEC dbo.sp_RegisterDoctor");
-    expect(paramsOf(query.mock.calls[0][0])).toEqual(["CreatedByUserId", "Username", "PasswordHash", ...PARAMS]);
+    expect(paramsOf(query.mock.calls[0][0])).toEqual(["CreatedByUserId", "Username", "PasswordHash", "DoctorCode", ...PARAMS, "DateOfJoining", "EndOfWorkingDate"]);
     const { passwordHash, ...rest } = query.mock.calls[0][1].replacements;
-    expect(rest).toEqual({ ...dbProfile, username: "radhakrishnan.k", createdByUserId: 1 });
+    expect(rest).toEqual({ ...dbProfile, doctorCode: expect.stringMatching(/^DOC[0-9A-Z]+$/), username: "radhakrishnan.k", createdByUserId: 1 });
     expect(await comparePassword("Doctor@123", passwordHash)).toBe(true);
     expect(res.body.meta).toBeUndefined(); // nothing is "not saved" any more
   });
@@ -86,18 +86,24 @@ describe("doctor registration (SuperAdmin) + doctor's own profile", () => {
     expect((await request(app).post("/api/v1/doctor-profiles").set("Authorization", superAdmin).send(form)).status).toBe(404);
   });
 
+  it("returns SQL TIME columns as plain HH:mm, not 1970-01-01 dates", async () => {
+    query.mockReset().mockResolvedValue([{ StatusCode: 200, DoctorId: "12", opdStartTime: new Date("1970-01-01T10:00:00.000Z"), opdEndTime: "1970-01-01T18:00:00.000Z", CreatedAt: new Date("2026-11-12T08:00:00.000Z") }]);
+    const res = await request(app).get("/api/v1/doctor-profile").set("Authorization", doctor);
+    expect(res.body.data).toMatchObject({ opdStartTime: "10:00", opdEndTime: "18:00", CreatedAt: "2026-11-12T08:00:00.000Z" });
+  });
+
   it("a doctor gets and updates their own profile, user id from the token", async () => {
     query.mockReset().mockResolvedValue([{ StatusCode: 200, DoctorId: "12", UserId: "60", Message: "OK" }]);
     const got = await request(app).get("/api/v1/doctor-profile").set("Authorization", doctor);
     expect(got.status).toBe(200);
-    expect(query.mock.calls[0][0]).toBe("EXEC dbo.sp_GetDoctorProfileByUserId @UserId = :userId");
+    expect(query.mock.calls[0][0]).toBe("EXEC dbo.usp_Doctor_GetProfileByUserId @UserId = :userId");
     expect(query.mock.calls[0][1].replacements).toEqual({ userId: 60 });
 
     const put = await request(app).put("/api/v1/doctor-profile").set("Authorization", doctor).send({ ...profile, consultationFee: 1200 });
     expect(put.status).toBe(200);
-    expect(query.mock.calls[1][0]).toContain("EXEC dbo.sp_UpdateDoctorOwnProfile @UserId = :userId");
+    expect(query.mock.calls[1][0]).toContain("EXEC dbo.usp_Doctor_UpdateOwnProfile @UserId = :userId");
     expect(paramsOf(query.mock.calls[1][0])).toEqual(["UserId", ...PARAMS]);
-    expect(query.mock.calls[1][1].replacements).toEqual({ ...dbProfile, consultationFee: 1200, userId: 60 });
+    expect(query.mock.calls[1][1].replacements).toEqual({ ...dbProfile, doctorCode: null, consultationFee: 1200, userId: 60 });
     expect((await request(app).get("/api/v1/doctor-profile").set("Authorization", superAdmin)).status).toBe(403);
   });
 });
@@ -105,12 +111,18 @@ describe("doctor registration (SuperAdmin) + doctor's own profile", () => {
 describe("SuperAdmin updates a doctor (PUT /doctor-profiles/:key)", () => {
   afterEach(() => jest.restoreAllMocks());
 
-  it("sends every sp_Doctor_UpdateProfile parameter, converted like registration", async () => {
-    const query = jest.spyOn(sequelize, "query").mockResolvedValue([{ StatusCode: 200, Message: "Doctor updated." }]);
-    const res = await request(app).put("/api/v1/doctor-profiles/12").set("Authorization", superAdmin).send({ ...profile, dutyStatus: "On Leave" });
+  it("sends every usp_Doctor_UpdateProfile parameter, keeping the doctor's current code when none is sent", async () => {
+    const query = jest.spyOn(sequelize, "query").mockResolvedValue([{ StatusCode: 200, DoctorCode: "DOC123", Message: "Doctor updated." }]);
+    const res = await request(app).put("/api/v1/doctor-profiles/12").set("Authorization", superAdmin).send({ ...profile, dutyStatus: "Off Duty" });
     expect(res.status).toBe(200);
-    expect(paramsOf(query.mock.calls[0][0])).toEqual(["LoggedInUserId", "DoctorId", ...PARAMS]);
-    expect(query.mock.calls[0][1].replacements).toEqual({ ...dbProfile, dutyStatus: "On Leave", loggedInUserId: 1, doctorId: 12 });
+    expect(query.mock.calls[0][0]).toContain("EXEC dbo.usp_Doctor_GetProfile ");
+    expect(paramsOf(query.mock.calls[1][0])).toEqual(["LoggedInUserId", "DoctorId", "DoctorCode", ...PARAMS, "DateOfJoining", "EndOfWorkingDate"]);
+    expect(query.mock.calls[1][1].replacements).toEqual({ ...dbProfile, dutyStatus: "Off Duty", loggedInUserId: 1, doctorId: 12, doctorCode: "DOC123" });
+
+    query.mockClear();
+    await request(app).put("/api/v1/doctor-profiles/12").set("Authorization", superAdmin).send({ ...profile, doctorCode: "DOC999" });
+    expect(query).toHaveBeenCalledTimes(1); // code supplied: no extra profile read
+    expect(query.mock.calls[0][1].replacements.doctorCode).toBe("DOC999");
     expect((await request(app).put("/api/v1/doctor-profiles/12").set("Authorization", superAdmin).send({ ...profile, gender: undefined })).status).toBe(422);
   });
 });

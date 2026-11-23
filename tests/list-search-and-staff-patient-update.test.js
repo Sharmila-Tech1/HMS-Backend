@@ -33,7 +33,7 @@ describe("server-side search, filters and paging", () => {
       if (sql.includes("sp_AdminViewPatientProfile")) {
         return replacements.id ? patients.filter((p) => p.PatientId === String(replacements.id)) : patients;
       }
-      if (sql.includes("sp_AdminViewDoctorAvailability")) return doctors;
+      if (sql.includes("usp_DoctorAvailability_AdminView")) return doctors;
       if (sql.includes("sp_Doctor_GetAllDoctors")) return doctors.map(({ id, ...d }) => ({ DoctorId: String(id), ...d }));
       if (sql.includes("sp_GetPatientProfile")) {
         const p = patients.find((x) => x.UserId === String(replacements.userId));
