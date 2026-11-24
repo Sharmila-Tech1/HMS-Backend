@@ -139,7 +139,7 @@ describe("doctor prescriptions", () => {
     expect(p.body.data[1]).toMatchObject({ Diagnoses: [], Medicines: [] });
     expect((await api("get", "/doctor-prescriptions/medicines?q=para&inStockOnly=true")).status).toBe(200);
     expect(sent(1).sql).toContain("sp_Formulary_SearchMedicines");
-    expect(sent(1).r).toEqual({ LoggedInUserId: 9, Q: "para", Limit: 15, Category: null, InStockOnly: true });
+    expect(sent(1).r).toEqual({ Q: "para", Limit: 15, Category: null, InStockOnly: true }); // no user id: the procedure has no such parameter
     expect((await api("get", "/doctor-prescriptions/medicines?q=p")).status).toBe(422);
     expect((await api("get", "/doctor-prescriptions/medicines")).status).toBe(422);
   });

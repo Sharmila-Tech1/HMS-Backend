@@ -81,9 +81,8 @@ async function presets(userId, category) {
   }
   return [...byId.values()];
 }
-const searchMedicines = (userId, q) => call("sp_Formulary_SearchMedicines", {
-  LoggedInUserId: userId, Q: q.q, Limit: q.limit, Category: q.category, InStockOnly: q.inStockOnly,
-});
+// sp_Formulary_SearchMedicines takes no user id (confirmed by the DB team): @Q, @Limit, @Category, @InStockOnly.
+const searchMedicines = (q) => call("sp_Formulary_SearchMedicines", { Q: q.q, Limit: q.limit, Category: q.category, InStockOnly: q.inStockOnly });
 
 const patientList = (userId, q) => call("sp_GetPatientPrescriptions", { UserId: userId, Page: q.page, PageSize: q.pageSize });
 const patientGetOne = async (userId, id) => withDetails(await call("sp_GetPatientPrescriptionById", { UserId: userId, PrescriptionId: id }));

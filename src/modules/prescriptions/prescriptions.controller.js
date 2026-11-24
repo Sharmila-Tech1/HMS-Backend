@@ -145,7 +145,7 @@ const presets = asyncHandler(async (req, res) => {
   return success(res, { data, message: `${data.length} preset(s) found.` });
 });
 const searchMedicines = asyncHandler(async (req, res) => {
-  const data = await service.searchMedicines(req.user.id, req.query);
+  const data = await service.searchMedicines(req.query);
   return success(res, { data, message: `${data.length} medicine(s) found.` });
 });
 
