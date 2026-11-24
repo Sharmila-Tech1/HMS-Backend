@@ -50,20 +50,19 @@ const clinical = {
   generalAdvice: text(4000), followUpDays: whole(0, 3650), followUpText: text(500),
   followUpDate: dateParam.allow(null).default(null), adviceLanguage: text(30),
   diagnoses: detailList(diagnosisItem), medicines: detailList(medicineItem), labs: detailList(labItem),
-  overrideAllergyWarning: Joi.boolean().default(false), // the doctor confirms a drug-allergy warning
+  priority: text(30), uhid: text(50),
 };
 
-// The doctor, the IP address and the idempotency key never come from these fields: token, request and header.
+// The doctor never comes from these fields (token), and the idempotency key can also come from a header.
 const createSchema = Joi.object({
   ...clinical,
-  rxNumber: text(50), appointmentId: id, patientId: id, uhid: text(50), prescriptionDate: dateParam.allow(null).default(null),
-  sourcePrescriptionId: id.allow(null).default(null),
-  isDigitallySigned: Joi.boolean().default(false), signatureHash: text(500), certificateFingerprint: text(200), verificationCode: text(100),
+  appointmentId: id, patientId: id,
+  overrideAllergyWarning: Joi.boolean().default(false), // the doctor confirms a drug-allergy warning
   idempotencyKey: text(100),
 }).custom((b, helpers) => (b.appointmentId || b.patientId || b.patientName ? b : helpers.error("any.invalid")))
   .messages({ "any.invalid": "Send patientId, appointmentId or patientName." }); // not .or(): the null defaults would count as sent
 
-const updateSchema = Joi.object({ ...clinical, status: Joi.string().valid(...OPTIONS.statuses).allow(null).default(null), amendmentNote: text(1000) });
+const updateSchema = Joi.object({ ...clinical, status: Joi.string().valid(...OPTIONS.statuses).allow(null).default(null) });
 
 const idParamSchema = Joi.object({ id: id.required() });
 const reasonSchema = Joi.object({ reason: text(500) });
@@ -100,11 +99,11 @@ const listResponse = (rows, { page, pageSize }, what) => {
 const create = asyncHandler(async (req, res) => {
   // The procedure needs a key. A retry that sends the same key never creates a second prescription; with none sent, a fresh one is made.
   const key = req.get("Idempotency-Key") || req.body.idempotencyKey || randomUUID();
-  const data = await service.create(req.user.id, req.body, req.ip, key);
+  const data = await service.create(req.user.id, req.body, key);
   return success(res, { data, message: data?.Message || "Prescription created.", status: 201 });
 });
 const update = asyncHandler(async (req, res) => {
-  const data = await service.update(req.user.id, req.params.id, req.body, req.ip);
+  const data = await service.update(req.user.id, req.params.id, req.body);
   return success(res, { data, message: data?.Message || "Prescription updated." });
 });
 const list = asyncHandler(async (req, res) => success(res, listResponse(await service.list(req.user.id, req.query), req.query, "prescription(s)")));

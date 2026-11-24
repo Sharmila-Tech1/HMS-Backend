@@ -14,14 +14,15 @@ describe("doctor prescriptions", () => {
   afterEach(() => jest.restoreAllMocks());
   const sent = (i = 0) => ({ sql: query.mock.calls[i][0], r: query.mock.calls[i][1].replacements });
 
-  it("create: doctor id from the token, JSON lists stringified, Rx number made, key from the header", async () => {
+  it("create: doctor id from the token, JSON lists stringified, key from the header", async () => {
     const res = await api("post", "/doctor-prescriptions").set("Idempotency-Key", "abc-1")
       .send({ patientId: 3, patientName: "Ravi", age: 40, gender: "Male", medicines: [{ drugName: "Dolo 650", dosage: "650 mg", sortOrder: 1 }], doctorId: 99 });
     expect(res.status).toBe(201);
     const { sql, r } = sent();
     expect(sql).toContain("EXEC dbo.sp_Doctor_CreatePrescription @LoggedInUserId = :LoggedInUserId");
-    expect(r).toMatchObject({ LoggedInUserId: 9, PatientId: 3, PatientName: "Ravi", Age: 40, IdempotencyKey: "abc-1", AppointmentId: null, OverrideAllergyWarning: false, IsDigitallySigned: false });
-    expect(r.RxNumber).toMatch(/^RX[0-9A-Z]+$/);
+    expect(r).toMatchObject({ LoggedInUserId: 9, PatientId: 3, PatientName: "Ravi", Age: 40, IdempotencyKey: "abc-1", AppointmentId: null, OverrideAllergyWarning: false });
+    expect(r).not.toHaveProperty("RxNumber");
+    expect(r).not.toHaveProperty("IpAddress");
     expect(JSON.parse(r.MedicinesJson)).toEqual([{ drugName: "Dolo 650", dosage: "650 mg", sortOrder: 1 }]);
     expect(r.LabsJson).toBeNull();
     expect(Object.values(r)).not.toContain(undefined);
@@ -70,15 +71,16 @@ describe("doctor prescriptions", () => {
   it("vitals with units are cleaned to numbers", async () => {
     const res = await api("post", "/doctor-prescriptions").send({ patientName: "A", vitalsBp: "120/80 mmHg", vitalsPulse: "72 bpm", vitalsSpo2: "98%", vitalsTemp: "98.6 °F", vitalsRbs: "110 mg/dL", medicines: [{ drugName: "X" }] });
     expect(res.status).toBe(201);
-    expect(sent().r).toMatchObject({ VitalsBp: "120/80", VitalsPulse: 72, VitalsSpo2: 98, VitalsTemp: 98.6, VitalsRbs: 110 });
+    expect(sent().r).toMatchObject({ VitalsBp: "120/80", Pulse: 72, Spo2: 98, Temp: 98.6, RBS: 110 });
     expect((await api("post", "/doctor-prescriptions").send({ patientName: "A", vitalsPulse: "fast", medicines: [{ drugName: "X" }] })).status).toBe(422);
   });
 
-  it("update: PUT /:id sends the id and the amendment note", async () => {
-    const res = await api("put", "/doctor-prescriptions/7").send({ diagnosis: "Viral fever", status: "Active", amendmentNote: "dose fixed", labs: [{ labName: "CBC", testCode: "CBC" }] });
+  it("update: PUT /:id sends the id, priority and status", async () => {
+    const res = await api("put", "/doctor-prescriptions/7").send({ diagnosis: "Viral fever", status: "Active", priority: "Urgent", labs: [{ labName: "CBC", testCode: "CBC" }] });
     expect(res.status).toBe(200);
     expect(sent().sql).toContain("sp_Doctor_UpdatePrescription");
-    expect(sent().r).toMatchObject({ LoggedInUserId: 9, PrescriptionId: 7, Diagnosis: "Viral fever", Status: "Active", AmendmentNote: "dose fixed" });
+    expect(sent().r).toMatchObject({ LoggedInUserId: 9, PrescriptionId: 7, Diagnosis: "Viral fever", Status: "Active", Priority: "Urgent" });
+    expect(sent().r).not.toHaveProperty("AmendmentNote");
     expect(JSON.parse(sent().r.LabsJson)).toEqual([{ labName: "CBC", testCode: "CBC" }]);
   });
 
