@@ -12,19 +12,30 @@ async function call(sp, params) {
 }
 const first = async (promise) => (await promise)[0];
 
-// The three detail lists are sent to the procedures as JSON text.
-const json = (v) => (v === undefined || v === null ? null : JSON.stringify(v));
+// The three detail lists go to the procedures as a JSON object holding an array, with the key names the procedures read
+// (confirmed by the DB team). Not sent (NULL) = keep the old rows on update; an empty list clears them.
+// The frontend field names are accepted as aliases (labName, diagnosisName, quantity...).
+const wrap = (key, list, row) => (list == null ? null : JSON.stringify({ [key]: list.map(row) }));
+const diagnosesJson = (l) => wrap("diagnoses", l, (d) => ({ icdCode: d.icdCode ?? d.code ?? null, diagnosis: d.diagnosis ?? d.diagnosisName ?? d.medicalCondition ?? d.name }));
+const medicinesJson = (l) => wrap("medicines", l, (m) => ({
+  medicineId: m.medicineId, dosage: m.dosage ?? null, frequency: m.frequency ?? null, duration: m.duration ?? null,
+  instructions: m.instructions ?? null, prescribedQuantity: m.prescribedQuantity ?? m.quantity ?? null,
+}));
+const labsJson = (l) => wrap("orderedLabs", l, (x) => ({
+  priority: x.priority ?? null, diagnosisLab: x.diagnosisLab ?? x.labName ?? x.testName, testCode: x.testCode ?? null, instructions: x.instructions ?? null,
+}));
 
-// The "get one" procedures return several result sets that arrive as one flat list: the prescription (first row), then its medicines,
-// lab orders and diagnoses. Put the lists back under the prescription. Rows are told apart by their name column.
-// ponytail: matched on the name columns (drugName / labName / diagnosisName, any letter case); anything else lands in "Other" so nothing is lost.
+// The "get one" procedures return several result sets that arrive as one flat list: the prescription (first row), then diagnoses,
+// medicines, labs and (doctor only) the audit trail. Put the lists back under the prescription. Rows are told apart by their id/name column.
+// ponytail: matched on column names (any letter case); anything else lands in "Other" so nothing is lost.
 const has = (row, ...names) => Object.keys(row).some((k) => names.includes(k.toLowerCase()));
 function withDetails([header, ...rest]) {
   if (!header) throw new ApiError(404, "Prescription not found.");
-  const out = { ...header, Medicines: [], Labs: [], Diagnoses: [] };
+  const out = { ...header, Diagnoses: [], Medicines: [], Labs: [], Audit: [] };
   for (const row of rest) {
-    if (has(row, "drugname", "medicinename")) out.Medicines.push(row);
-    else if (has(row, "labname", "testname")) out.Labs.push(row);
+    if (has(row, "prescriptionauditid")) out.Audit.push(row);
+    else if (has(row, "prescriptionlabid", "labname")) out.Labs.push(row);
+    else if (has(row, "medicineid", "medicine_name", "medicinename", "prescriptiondetailid")) out.Medicines.push(row);
     else if (has(row, "diagnosisname", "icdcode")) out.Diagnoses.push(row);
     else (out.Other ||= []).push(row);
   }
@@ -38,11 +49,11 @@ const clinical = (b) => ({
   VitalsBp: b.vitalsBp, Pulse: b.vitalsPulse, Spo2: b.vitalsSpo2, Temp: b.vitalsTemp,
   Weight: b.vitalsWeight, Height: b.vitalsHeight, BMI: b.vitalsBmi, RBS: b.vitalsRbs,
   GeneralAdvice: b.generalAdvice, FollowUpDays: b.followUpDays, FollowUpText: b.followUpText, FollowUpDate: b.followUpDate,
-  AdviceLanguage: b.adviceLanguage, DiagnosesJson: json(b.diagnoses), MedicinesJson: json(b.medicines), LabsJson: json(b.labs),
+  AdviceLanguage: b.adviceLanguage, DiagnosesJson: diagnosesJson(b.diagnoses), MedicinesJson: medicinesJson(b.medicines), LabsJson: labsJson(b.labs ?? b.orderedLabs),
 });
 
 const create = (userId, b, idempotencyKey) => first(call("sp_Doctor_CreatePrescription", {
-  LoggedInUserId: userId, PatientId: b.patientId, AppointmentId: b.appointmentId, ...clinical(b),
+  LoggedInUserId: userId, PatientId: b.patientId, AppointmentId: b.appointmentId, ...clinical(b), Priority: b.priority ?? "Normal",
   IdempotencyKey: idempotencyKey, OverrideAllergyWarning: b.overrideAllergyWarning ?? false,
 }));
 
@@ -59,7 +70,17 @@ const getOne = async (userId, id) => withDetails(await call("sp_Doctor_GetPrescr
 const cancel = (userId, id, reason) => first(call("sp_Doctor_CancelPrescription", { LoggedInUserId: userId, PrescriptionId: id, Reason: reason }));
 const refill = (userId, id) => first(call("sp_Doctor_RefillPrescription", { LoggedInUserId: userId, PrescriptionId: id }));
 const remove = (userId, id, reason) => first(call("sp_Doctor_DeletePrescription", { LoggedInUserId: userId, PrescriptionId: id, Reason: reason }));
-const presets = (userId, category) => call("sp_Doctor_GetPrescriptionPresets", { LoggedInUserId: userId, Category: category });
+// Three result sets (presets, their diagnoses, their medicines) come back flat; nest the lists under each preset.
+async function presets(userId, category) {
+  const rows = await call("sp_Doctor_GetPrescriptionPresets", { LoggedInUserId: userId, Category: category });
+  const byId = new Map(rows.filter((r) => "PresetName" in r).map((r) => [r.PresetId, { ...r, Diagnoses: [], Medicines: [] }]));
+  for (const r of rows) {
+    const p = byId.get(r.PresetId);
+    if (p && "PresetDiagnosisId" in r) p.Diagnoses.push(r);
+    else if (p && "PresetMedicineId" in r) p.Medicines.push(r);
+  }
+  return [...byId.values()];
+}
 const searchMedicines = (userId, q) => call("sp_Formulary_SearchMedicines", {
   LoggedInUserId: userId, Q: q.q, Limit: q.limit, Category: q.category, InStockOnly: q.inStockOnly,
 });

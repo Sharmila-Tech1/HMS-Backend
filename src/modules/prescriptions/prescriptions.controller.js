@@ -23,7 +23,8 @@ const OPTIONS = {
   durations: ["3 Days", "5 Days", "7 Days", "14 Days", "30 Days", "60 Days", "90 Days", "Continuous"],
   labPriorities: ["Routine", "Urgent", "STAT"],
   categories: ["Cardiology", "Endocrine & Diabetes", "General Medicine", "Nephrology", "Orthopedics", "Pulmonology", "Gastroenterology", "Neurology"],
-  statuses: ["Active", "Refill Due", "Completed", "Cancelled"],
+  statuses: ["New", "Active", "Refill Due", "Completed", "Dispensed", "Partially Dispensed", "Cancelled"],
+  priorities: ["Low", "Normal", "Urgent", "Emergency"], // prescription priority; the default is Normal
 };
 // Item lists are sent to the SP as JSON. Each item needs its name field and the constrained fields must hold an allowed value;
 // the rest (dosage, form, route, timing, instructions, icdCode, testCode...) are read by the procedure, so they pass through as sent.
@@ -32,25 +33,33 @@ const id = Joi.number().integer().positive();
 const nullable = (schema) => schema.allow(null, "").empty("");
 const item = (fields) => Joi.object(fields).unknown(true);
 const detailList = (schema) => Joi.array().items(schema).max(100).allow(null).default(null);
-const name = (max) => Joi.string().trim().min(1).max(max).required();
+// The procedures read these exact keys (confirmed by the DB team). Frequency and duration have no check in the procedure, so any text up to 50 is accepted
+// (the dropdown values in OPTIONS are suggestions). The frontend names quantity / labName / diagnosisName / code are accepted too.
+const text50 = Joi.string().trim().max(50).allow(null, "");
 const medicineItem = item({
-  drugName: name(200), frequency: nullable(Joi.string().valid(...OPTIONS.frequencies)), duration: nullable(Joi.string().valid(...OPTIONS.durations)),
-  quantity: nullable(Joi.number().greater(0)), sortOrder,
+  medicineId: id.required(), dosage: text50, frequency: text50, duration: text50, instructions: Joi.string().trim().max(500).allow(null, ""),
+  prescribedQuantity: nullable(Joi.number().integer().greater(0)), quantity: nullable(Joi.number().integer().greater(0)),
 });
-const labItem = item({ labName: name(200), priority: nullable(Joi.string().valid(...OPTIONS.labPriorities)), sortOrder });
-const diagnosisItem = item({ diagnosisName: name(300), sortOrder });
+const labItem = item({
+  diagnosisLab: Joi.string().trim().max(200), labName: Joi.string().trim().max(200), testName: Joi.string().trim().max(200),
+  priority: nullable(Joi.string().valid(...OPTIONS.labPriorities)), testCode: text50, instructions: Joi.string().trim().max(500).allow(null, ""),
+}).or("diagnosisLab", "labName", "testName");
+const diagnosisItem = item({
+  diagnosis: Joi.string().trim().max(300), diagnosisName: Joi.string().trim().max(300), medicalCondition: Joi.string().trim().max(300), name: Joi.string().trim().max(300),
+  icdCode: Joi.string().trim().max(30).allow(null, ""), code: Joi.string().trim().max(30).allow(null, ""),
+}).or("diagnosis", "diagnosisName", "medicalCondition", "name");
 
 // Fields shared by create and update. Names follow the procedures' parameters (camelCase).
 const clinical = {
   patientName: text(200), age: whole(0, 150), gender: Joi.string().valid("Male", "Female", "Other").allow(null).default(null),
-  phone: text(20), category: Joi.string().valid(...OPTIONS.categories).allow(null).default(null),
+  phone: text(20), category: text(100),
   chiefComplaints: text(2000), clinicalObservations: text(2000), diagnosis: text(2000),
   vitalsBp: bp, vitalsPulse: vital(true), vitalsSpo2: vital(true), vitalsTemp: vital(false), vitalsWeight: vital(false), vitalsHeight: vital(false),
   vitalsBmi: vital(false), vitalsRbs: vital(true),
   generalAdvice: text(4000), followUpDays: whole(0, 3650), followUpText: text(500),
   followUpDate: dateParam.allow(null).default(null), adviceLanguage: text(30),
-  diagnoses: detailList(diagnosisItem), medicines: detailList(medicineItem), labs: detailList(labItem),
-  priority: text(30), uhid: text(50),
+  diagnoses: detailList(diagnosisItem), medicines: detailList(medicineItem), labs: detailList(labItem), orderedLabs: detailList(labItem),
+  priority: Joi.string().valid(...OPTIONS.priorities).allow(null).default(null), uhid: text(50),
 };
 
 // The doctor never comes from these fields (token), and the idempotency key can also come from a header.
@@ -59,8 +68,11 @@ const createSchema = Joi.object({
   appointmentId: id, patientId: id,
   overrideAllergyWarning: Joi.boolean().default(false), // the doctor confirms a drug-allergy warning
   idempotencyKey: text(100),
-}).custom((b, helpers) => (b.appointmentId || b.patientId || b.patientName ? b : helpers.error("any.invalid")))
-  .messages({ "any.invalid": "Send patientId, appointmentId or patientName." }); // not .or(): the null defaults would count as sent
+}).custom((b, helpers) => {
+  if (!(b.appointmentId || b.patientId || b.patientName)) return helpers.error("any.invalid");
+  if (!(b.medicines?.length || (b.labs ?? b.orderedLabs)?.length)) return helpers.error("any.required"); // the procedure refuses diagnoses alone
+  return b;
+}).messages({ "any.invalid": "Send patientId, appointmentId or patientName.", "any.required": "At least one medicine or lab order is required." }); // not .or(): the null defaults would count as sent
 
 const updateSchema = Joi.object({ ...clinical, status: Joi.string().valid(...OPTIONS.statuses).allow(null).default(null) });
 
@@ -68,7 +80,7 @@ const idParamSchema = Joi.object({ id: id.required() });
 const reasonSchema = Joi.object({ reason: text(500) });
 
 const listSchema = Joi.object({
-  search: text(100), status: Joi.string().valid(...OPTIONS.statuses).allow(null).default(null), category: Joi.string().valid(...OPTIONS.categories).allow(null).default(null), fromDate: dateParam.default(null), toDate: dateParam.default(null),
+  search: text(100), status: Joi.string().valid(...OPTIONS.statuses).allow(null).default(null), category: text(100), fromDate: dateParam.default(null), toDate: dateParam.default(null),
   patientId: id.default(null), doctorId: id.default(null), sort: text(30),
   page: Joi.number().integer().min(1).default(1), pageSize: Joi.number().integer().min(1).max(100).default(10),
 }).custom((q, helpers) => (q.fromDate && q.toDate && q.toDate < q.fromDate ? helpers.error("date.min") : q))
@@ -76,23 +88,23 @@ const listSchema = Joi.object({
 
 const presetsSchema = Joi.object({ category: text(50) });
 const medicinesSchema = Joi.object({
-  q: Joi.string().trim().min(1).max(100).required(), limit: Joi.number().integer().min(1).max(50).default(20),
+  q: Joi.string().trim().min(2).max(100).required(), limit: Joi.number().integer().min(1).max(50).default(15),
   category: text(50), inStockOnly: Joi.boolean().default(false),
 });
 const patientListSchema = Joi.object({
   page: Joi.number().integer().min(1).default(1), pageSize: Joi.number().integer().min(1).max(100).default(10),
 });
 
-// The list procedures return several result sets that arrive as one flat list: the prescriptions, then { FilteredCount },
-// { OverallCount } and a summary row ({ Total, Active, RefillDue, TodayCount, TotalMeds }). Split them back apart.
-// A procedure that returns none of the extras (or just a TotalCount column) still works.
+// The doctor list returns two result sets that arrive as one flat list: the prescriptions (each row carries FilteredCount = matches before paging),
+// then one summary row for ALL of the doctor's prescriptions (TotalPrescriptions, ActivePrescriptions, RefillDue, TodayIST, TotalMedicineItems).
+// The patient list has TotalRecords on each row. The count columns are moved into meta.
 const listResponse = (rows, { page, pageSize }, what) => {
-  const data = rows.filter((r) => "PrescriptionId" in r);
-  const extra = (key) => rows.find((r) => key in r)?.[key];
-  const total = Number(extra("FilteredCount") ?? extra("TotalCount") ?? extra("TotalRecords") ?? data.length);
-  const summary = rows.find((r) => "TodayCount" in r);
-  const meta = { total, page, pageSize, totalPages: Math.ceil(total / pageSize), overallTotal: extra("OverallCount") ?? total };
-  if (summary) meta.summary = summary;
+  const summary = rows.find((r) => "TotalPrescriptions" in r);
+  const items = rows.filter((r) => "PrescriptionId" in r);
+  const total = Number(items[0]?.FilteredCount ?? items[0]?.TotalRecords ?? items[0]?.TotalCount ?? items.length);
+  const data = items.map(({ FilteredCount, TotalRecords, TotalCount, ...row }) => row);
+  const meta = { total, page, pageSize, totalPages: Math.ceil(total / pageSize), overallTotal: summary?.TotalPrescriptions ?? total };
+  if (summary) meta.summary = { Total: summary.TotalPrescriptions, Active: summary.ActivePrescriptions, RefillDue: summary.RefillDue, TodayCount: summary.TodayIST, TotalMeds: summary.TotalMedicineItems };
   return { data, meta, message: `${total} ${what} found.` };
 };
 
@@ -100,7 +112,12 @@ const create = asyncHandler(async (req, res) => {
   // The procedure needs a key. A retry that sends the same key never creates a second prescription; with none sent, a fresh one is made.
   const key = req.get("Idempotency-Key") || req.body.idempotencyKey || randomUUID();
   const data = await service.create(req.user.id, req.body, key);
-  return success(res, { data, message: data?.Message || "Prescription created.", status: 201 });
+  // A possible drug-allergy match creates nothing: show the warning, and resend with overrideAllergyWarning: true to go on.
+  if (data?.WarningMessage) {
+    return res.status(409).json({ success: false, message: data.WarningMessage, data: { allergyWarning: true, matchedMedicine: data.MatchedMedicine ?? null } });
+  }
+  const again = Number(data?.AlreadyCreated) === 1; // same Idempotency-Key as an earlier call: nothing new was made
+  return success(res, { data, message: again ? "This prescription was already created." : "Prescription created.", status: again ? 200 : 201 });
 });
 const update = asyncHandler(async (req, res) => {
   const data = await service.update(req.user.id, req.params.id, req.body);

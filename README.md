@@ -90,7 +90,7 @@ Send `Authorization: Bearer <token>` on every route except logins, patient regis
 | GET | `/doctor-prescriptions?search=&status=&category=&fromDate=&toDate=&patientId=&doctorId=&sort=&page=&pageSize=` | Doctor | sp_Doctor_GetPrescriptions (search, filters, sort and paging run in the procedure) |
 | GET | `/doctor-prescriptions/presets[?category=]` | Doctor | sp_Doctor_GetPrescriptionPresets |
 | GET | `/doctor-prescriptions/medicines?q=&limit=&category=&inStockOnly=` | Doctor | sp_Formulary_SearchMedicines |
-| GET / PUT / DELETE | `/doctor-prescriptions/:id` | Doctor | sp_Doctor_GetPrescriptionById / UpdatePrescription (`amendmentNote`) / DeletePrescription (optional `reason`) |
+| GET / PUT / DELETE | `/doctor-prescriptions/:id` | Doctor | sp_Doctor_GetPrescriptionById / UpdatePrescription / DeletePrescription (optional `reason`) |
 | POST | `/doctor-prescriptions/:id/cancel` | Doctor | sp_Doctor_CancelPrescription (optional `reason`) |
 | POST | `/doctor-prescriptions/:id/refill` | Doctor | sp_Doctor_RefillPrescription |
 | GET | `/patient-prescriptions[?page=&pageSize=]` and `/patient-prescriptions/:id` | Patient | sp_GetPatientPrescriptions / sp_GetPatientPrescriptionById (own prescriptions only) |

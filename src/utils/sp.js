@@ -33,6 +33,14 @@ const THROW_STATUS = {
   56102: 400,
   56103: 400,
   56104: 400,
+  // Prescription procedures (confirmed by the DB team): invalid priority / JSON / empty order / appointment / medicine, amend after dispensing, cross-doctor.
+  51003: 400,
+  51004: 400,
+  51005: 400,
+  51006: 400,
+  51007: 400,
+  51103: 409,
+  51202: 403,
 };
 
 // SQL TIME columns arrive as Date objects on 1970-01-01.
