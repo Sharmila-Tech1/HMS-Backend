@@ -7,6 +7,8 @@ const { asyncHandler, ApiError } = require("../../middleware/error.middleware");
 const { requireTokenRole } = require("../../middleware/auth.middleware");
 const { dateParam } = require("../../utils/date");
 const { validate } = require("../../middleware/validation.middleware");
+const path = require("path");
+const { UPLOAD_ROOT } = require("../patient-documents/patient-documents.service");
 const { STATUSES } = require("../superadmin-appointments/superadmin-appointments.controller");
 
 const date = dateParam;
@@ -44,6 +46,32 @@ router.get("/:id", validate(Joi.object({ id: Joi.number().integer().positive().r
   const [row] = await getMine(req.user.id, { appointmentId: req.params.id });
   if (!row) throw new ApiError(404, "Appointment not found.");
   return success(res, { data: row, message: "OK" });
+}));
+
+// Documents the patient uploaded (jpg/png/pdf prescriptions, reports). The procedures check that the appointment belongs to this doctor;
+// FilePath stays internal, the file is fetched through /download.
+const appointmentParams = Joi.object({ id: Joi.number().integer().positive().required(), documentId: Joi.number().integer().positive() });
+const withoutFilePath = ({ FilePath, ...row }) => row;
+const getDocument = async (userId, id, documentId) => {
+  const [doc] = await runSp("EXEC dbo.sp_Doctor_GetPatientDocumentById @LoggedInUserId = :userId, @AppointmentId = :id, @DocumentId = :documentId", { userId, id, documentId });
+  if (!doc) throw new ApiError(404, "Document not found.");
+  return doc;
+};
+
+router.get("/:id/documents", validate(appointmentParams, { source: "params" }), asyncHandler(async (req, res) => {
+  const rows = await runSp("EXEC dbo.sp_Doctor_GetPatientDocuments @LoggedInUserId = :userId, @AppointmentId = :id", { userId: req.user.id, id: req.params.id });
+  return success(res, { data: rows.map(withoutFilePath), message: `${rows.length} document(s) found.` });
+}));
+
+router.get("/:id/documents/:documentId", validate(appointmentParams, { source: "params" }), asyncHandler(async (req, res) => {
+  return success(res, { data: withoutFilePath(await getDocument(req.user.id, req.params.id, req.params.documentId)), message: "OK" });
+}));
+
+router.get("/:id/documents/:documentId/download", validate(appointmentParams, { source: "params" }), asyncHandler(async (req, res, next) => {
+  const { FilePath, FileName } = await getDocument(req.user.id, req.params.id, req.params.documentId);
+  const absPath = path.resolve(UPLOAD_ROOT, FilePath || "");
+  if (!absPath.startsWith(UPLOAD_ROOT + path.sep)) throw new ApiError(404, "Document file not found.");
+  res.download(absPath, FileName, (err) => { if (err && !res.headersSent) next(new ApiError(404, "Document file not found on the server.")); });
 }));
 
 module.exports = router;
