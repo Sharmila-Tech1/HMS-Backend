@@ -8,8 +8,11 @@ const loginSchema = Joi.object({
   password: Joi.string().min(6).required(),
 });
 
-// ponytail: kept as-is for the frontend - always HTTP 200; the real outcome is data.StatusCode (200/401/403/404/423).
-const respond = (res, result) => success(res, { data: result, message: result.Message });
+// Failed logins answer with their real HTTP status (401/403/404/423); body keeps message + data (StatusCode, Message, ...).
+const respond = (res, result) =>
+  result.StatusCode >= 400
+    ? res.status(result.StatusCode).json({ success: false, message: result.Message, data: result })
+    : success(res, { data: result, message: result.Message });
 
 const superAdminLogin = asyncHandler(async (req, res) =>
   respond(res, await service.loginWithUsernameOrEmail(req.body.usernameOrEmail, req.body.password)));

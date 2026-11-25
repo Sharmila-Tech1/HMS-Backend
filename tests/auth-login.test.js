@@ -18,7 +18,7 @@ describe("POST /auth/login (SuperAdmin and Admin only)", () => {
   it.each(["Doctor", "Pharmacist", "Patient"])("refuses a %s: 403, no token (they use their own module login)", async (role) => {
     dbReturns(account(role));
     const res = await login("login");
-    expect(res.status).toBe(200); // outcome is data.StatusCode, like every login
+    expect(res.status).toBe(403); expect(res.body.success).toBe(false);
     expect(res.body.data).toMatchObject({ StatusCode: 403, RoleName: role, Message: "This login is for SuperAdmin and Admin accounts only. Use your own module's login." });
     expect(res.body.data).not.toHaveProperty("token");
   });
@@ -57,7 +57,7 @@ describe("POST /auth/login (SuperAdmin and Admin only)", () => {
   ])("%s -> its data.StatusCode, no token", async (_, rows, body, code) => {
     dbReturns(...rows());
     const res = await login("login", { usernameOrEmail: "ravi", password: "Secret@123", ...body });
-    expect(res.status).toBe(200); // same contract as the other logins: the outcome is data.StatusCode
+    expect(res.status).toBe(code); expect(res.body.success).toBe(false);
     expect(res.body.data.StatusCode).toBe(code);
     expect(res.body.data).not.toHaveProperty("token");
   });
