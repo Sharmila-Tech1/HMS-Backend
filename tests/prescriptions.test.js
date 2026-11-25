@@ -221,3 +221,19 @@ describe("patient prescriptions", () => {
     expect((await api("get", "/patient-prescriptions", doctor)).status).toBe(403);
   });
 });
+
+describe("doctor: patient prescription history", () => {
+  afterEach(() => jest.restoreAllMocks());
+  it("passes doctor, patient and paging to the SP and shapes the list", async () => {
+    const query = jest.spyOn(sequelize, "query").mockResolvedValue([{ PrescriptionId: 7, TotalRecords: 12 }]);
+    const res = await api("get", "/doctor-prescriptions/patients/9/history?page=2&pageSize=5");
+    expect(res.status).toBe(200);
+    expect(query.mock.calls[0][0]).toMatch(/sp_Doctor_GetPatientPrescriptionHistory/);
+    expect(query.mock.calls[0][1].replacements).toMatchObject({ LoggedInUserId: 9, PatientId: 9, Page: 2, PageSize: 5 });
+    expect(res.body.meta).toMatchObject({ total: 12, page: 2, pageSize: 5, totalPages: 3 });
+    expect(res.body.data).toEqual([{ PrescriptionId: 7 }]);
+  });
+  it("Doctor only", async () => {
+    expect((await api("get", "/doctor-prescriptions/patients/9/history", patient)).status).toBe(403);
+  });
+});

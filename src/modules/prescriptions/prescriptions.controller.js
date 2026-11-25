@@ -91,6 +91,7 @@ const medicinesSchema = Joi.object({
   q: Joi.string().trim().min(2).max(100).required(), limit: Joi.number().integer().min(1).max(50).default(15),
   category: text(50), inStockOnly: Joi.boolean().default(false),
 });
+const patientIdParamSchema = Joi.object({ patientId: id.required() });
 const patientListSchema = Joi.object({
   page: Joi.number().integer().min(1).default(1), pageSize: Joi.number().integer().min(1).max(100).default(10),
 });
@@ -149,10 +150,11 @@ const searchMedicines = asyncHandler(async (req, res) => {
   return success(res, { data, message: `${data.length} medicine(s) found.` });
 });
 
+const patientHistory = asyncHandler(async (req, res) => success(res, listResponse(await service.patientHistory(req.user.id, req.params.patientId, req.query), req.query, "prescription(s)")));
 const patientList = asyncHandler(async (req, res) => success(res, listResponse(await service.patientList(req.user.id, req.query), req.query, "prescription(s)")));
 const patientGetOne = asyncHandler(async (req, res) => success(res, { data: await service.patientGetOne(req.user.id, req.params.id) }));
 
 module.exports = {
-  create, update, list, getOne, cancel, refill, remove, options, presets, searchMedicines, patientList, patientGetOne,
-  schemas: { createSchema, updateSchema, idParamSchema, reasonSchema, listSchema, presetsSchema, medicinesSchema, patientListSchema },
+  create, update, list, getOne, cancel, refill, remove, options, presets, searchMedicines, patientList, patientGetOne, patientHistory,
+  schemas: { createSchema, updateSchema, idParamSchema, reasonSchema, listSchema, presetsSchema, medicinesSchema, patientListSchema, patientIdParamSchema },
 };

@@ -84,7 +84,9 @@ async function presets(userId, category) {
 // sp_Formulary_SearchMedicines takes no user id (confirmed by the DB team): @Q, @Limit, @Category, @InStockOnly.
 const searchMedicines = (q) => call("sp_Formulary_SearchMedicines", { Q: q.q, Limit: q.limit, Category: q.category, InStockOnly: q.inStockOnly });
 
+// Every doctor's prescriptions for one patient (the DB checks the doctor may see this patient).
+const patientHistory = (userId, patientId, q) => call("sp_Doctor_GetPatientPrescriptionHistory", { LoggedInUserId: userId, PatientId: patientId, Page: q.page, PageSize: q.pageSize });
 const patientList = (userId, q) => call("sp_GetPatientPrescriptions", { UserId: userId, Page: q.page, PageSize: q.pageSize });
 const patientGetOne = async (userId, id) => withDetails(await call("sp_GetPatientPrescriptionById", { UserId: userId, PrescriptionId: id }));
 
-module.exports = { create, update, list, getOne, cancel, refill, remove, presets, searchMedicines, patientList, patientGetOne };
+module.exports = { create, update, list, getOne, cancel, refill, remove, presets, searchMedicines, patientList, patientGetOne, patientHistory };
