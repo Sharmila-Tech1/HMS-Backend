@@ -70,9 +70,9 @@ const createSchema = Joi.object({
   idempotencyKey: text(100),
 }).custom((b, helpers) => {
   if (!(b.appointmentId || b.patientId || b.patientName)) return helpers.error("any.invalid");
-  if (!(b.medicines?.length || (b.labs ?? b.orderedLabs)?.length)) return helpers.error("any.required"); // the procedure refuses diagnoses alone
+  if (!(b.medicines?.length || (b.labs ?? b.orderedLabs)?.length)) return helpers.error("order.empty"); // the procedure refuses diagnoses alone
   return b;
-}).messages({ "any.invalid": "Send patientId, appointmentId or patientName.", "any.required": "At least one medicine or lab order is required." }); // not .or(): the null defaults would count as sent
+}).messages({ "any.invalid": "Send patientId, appointmentId or patientName.", "order.empty": "At least one medicine or lab order is required." }); // not .or(): the null defaults would count as sent
 
 const updateSchema = Joi.object({ ...clinical, status: Joi.string().valid(...OPTIONS.statuses).allow(null).default(null) });
 

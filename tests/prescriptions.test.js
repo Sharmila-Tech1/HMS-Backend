@@ -50,8 +50,9 @@ describe("doctor prescriptions", () => {
     const none = await bad({ patientId: 3, diagnoses: [{ diagnosisName: "Fever" }] });
     expect(none.status).toBe(422);
     expect(none.body.errors[0].message).toBe("At least one medicine or lab order is required.");
-    expect((await bad({ patientId: 3, medicines: [{ dosage: "5 mg" }] })).status).toBe(422); // medicineId missing
-    expect((await bad({ patientId: 3, medicines: [{ drugName: "Dolo", dosage: "5 mg" }] })).status).toBe(422);
+    const noId = await bad({ patientId: 3, medicines: [{ drugName: "Dolo", dosage: "5 mg" }] }); // frontend sent drugName, the procedure needs medicineId
+    expect(noId.status).toBe(422);
+    expect(noId.body.errors).toEqual([{ field: "medicines.0.medicineId", message: expect.stringMatching(/medicineId.*required/) }]);
     expect((await bad({ patientId: 3, labs: [{ testCode: "CBC" }] })).status).toBe(422); // lab name missing
     expect((await bad({ patientId: 3, labs: [{ labName: "CBC", priority: "Low" }] })).status).toBe(422);
     expect((await bad({ patientId: 3, medicines: [med], priority: "Routine" })).status).toBe(422);
