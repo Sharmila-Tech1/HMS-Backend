@@ -3,6 +3,7 @@ const service = require("./superadmin-users.service");
 const { success } = require("../../utils/response");
 const { asyncHandler, ApiError } = require("../../middleware/error.middleware");
 const { LIST_KEYS, listPage } = require("../../utils/paginate");
+const rules = require("../../utils/rules");
 
 // Rules mirror account registration (accounts.controller.js).
 // ?search= matches name / phone / email / username (any column) across ALL users, before paging (see utils/paginate.js).
@@ -13,12 +14,12 @@ const listQuerySchema = Joi.object({
 });
 const idParamSchema = Joi.object({ id: Joi.number().integer().positive().required() });
 const updateSchema = Joi.object({
-  username: Joi.string().trim().min(3).max(50).required(),
+  username: rules.username.required(),
   email: Joi.string().trim().lowercase().email().max(150).required(),
 });
 const activeSchema = Joi.object({ isActive: Joi.boolean().required() });
 const lockSchema = Joi.object({ isLocked: Joi.boolean().required() });
-const passwordSchema = Joi.object({ newPassword: Joi.string().min(6).max(128).required() });
+const passwordSchema = Joi.object({ newPassword: rules.strongPassword.required() });
 
 // A SuperAdmin can't deactivate, lock or delete their own account and lose access to the system.
 const notSelf = (req) => {

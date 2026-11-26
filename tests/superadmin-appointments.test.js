@@ -16,8 +16,8 @@ describe("/api/v1/superadmin/appointments", () => {
   afterEach(() => jest.restoreAllMocks());
 
   it.each([
-    ["post", "", { doctorId: 1, patientId: 2, appointmentDateTime: "2030-01-15T10:30", reason: "Fever" }, 201,
-      "sp_SuperAdmin_BookAppointment", { loggedInUserId: 1, doctorId: 1, patientId: 2, departmentId: null, appointmentDateTime: "2030-01-15T10:30:00", appointmentType: "OPD", reason: "Fever" }],
+    ["post", "", { doctorId: 1, patientId: 2, appointmentDateTime: "2027-03-16T10:30", reason: "Fever" }, 201,
+      "sp_SuperAdmin_BookAppointment", { loggedInUserId: 1, doctorId: 1, patientId: 2, departmentId: null, appointmentDateTime: "2027-03-16T10:30:00", appointmentType: "OPD", reason: "Fever" }],
     ["patch", "/7/status", { status: "Completed" }, 200,
       "sp_UpdateAppointmentStatus", { loggedInUserId: 1, appointmentId: 7, status: "Completed" }],
     ["get", "/7", undefined, 200, "sp_SuperAdmin_GetAppointmentById", { loggedInUserId: 1, appointmentId: 7 }],
@@ -47,12 +47,12 @@ describe("/api/v1/superadmin/appointments", () => {
   });
 
   it("validates input and rejects non-SuperAdmin tokens before calling the database", async () => {
-    expect((await api("post", "").send({ doctorId: 1, appointmentDateTime: "2030-01-15T10:30" })).status).toBe(422); // no patientId
+    expect((await api("post", "").send({ doctorId: 1, appointmentDateTime: "2027-03-16T10:30" })).status).toBe(422); // no patientId
     expect((await api("patch", "/7/reschedule").send({})).status).toBe(422); // reschedule route is back (tests/staff-reschedule.test.js)
     expect((await api("patch", "/7/status").send({})).status).toBe(422);
     expect((await api("patch", "/7/status").send({ status: "Done" })).status).toBe(422); // not one of the 7 allowed statuses
     expect((await api("get", "?status=Done")).status).toBe(422);
-    expect((await api("post", "").send({ doctorId: 1, patientId: 2, appointmentDateTime: "2030-01-15T10:30", appointmentType: "Surgery" })).status).toBe(422);
+    expect((await api("post", "").send({ doctorId: 1, patientId: 2, appointmentDateTime: "2027-03-16T10:30", appointmentType: "Surgery" })).status).toBe(422);
     expect((await api("get", "?fromDate=2030-02-01&toDate=2030-01-01")).status).toBe(422);
     expect((await api("get", "/abc")).status).toBe(422);
     expect((await api("get", "", admin)).status).toBe(403);

@@ -5,6 +5,7 @@ const { asyncHandler } = require("../../middleware/error.middleware");
 const { profileSchema } = require("../patient-profile/patient-profile.controller").schemas;
 const { createAccountSchema } = require("../accounts/accounts.controller").schemas;
 const { userIdByUsername } = require("../accounts/accounts.service");
+const rules = require("../../utils/rules");
 
 const optional = (schema) => schema.allow(null, "").empty("").default(null);
 
@@ -14,9 +15,9 @@ const registerSchema = profileSchema.keys({
   username: createAccountSchema.extract("username"),
   password: createAccountSchema.extract("password"),
   email: Joi.string().trim().lowercase().email().max(150).required(), // also the login email
-  relativeName: Joi.string().trim().max(100).required(),
+  relativeName: rules.personName(100).required(),
   relativeRelationship: Joi.string().trim().max(50).required(),
-  relativePhone: Joi.string().trim().max(20).required(),
+  relativePhone: rules.phone.required(),
   // ponytail: still optional here (only sp_UpdatePatientProfile is known to require it); make it required if sp_RegisterPatient does too.
   bloodGroup: profileSchema.extract("bloodGroup").optional().allow(null).default(null),
   // Clinical intake: not stored yet (no DB column)

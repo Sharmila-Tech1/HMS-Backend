@@ -2,13 +2,14 @@ const Joi = require("joi");
 const service = require("./pharmacy-purchase-orders.service");
 const { success } = require("../../utils/response");
 const { asyncHandler } = require("../../middleware/error.middleware");
+const rules = require("../../utils/rules");
 
 // Same conventions as pharmacy-inventory: a blank value counts as not sent; optional = null for the procedure.
 const optional = (schema) => schema.empty("").allow(null).default(null);
 const orDefault = (schema, value) => schema.empty("").default(value);
 const id = Joi.number().integer().positive();
-const date = Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/).message("{{#label}} must be a date in YYYY-MM-DD format");
-const money = Joi.number().positive().precision(2);
+const date = rules.isoDate;
+const money = Joi.number().positive().max(10000000).precision(2);
 
 // Statuses as the Purchase Orders page shows them (the procedures map legacy 'Pending' / 'PartiallyReceived').
 const STATUSES = ["Pending Approval", "Approved", "Ordered", "Partially Received", "Received", "Cancelled"];
@@ -31,12 +32,12 @@ const recentReceiptsQuerySchema = Joi.object({ top: orDefault(Joi.number().integ
 // Create Purchase Order form. The procedure re-checks supplier, active medicines and duplicates.
 const createSchema = Joi.object({
   supplierId: id.required(),
-  expectedDelivery: optional(date), // optional since the procedure allows NULL; a past date is still rejected
+  expectedDelivery: optional(date.custom(rules.notPast)), // optional since the procedure allows NULL; a past date is still rejected
   priority: orDefault(Joi.string().valid("Normal", "Urgent", "Low"), "Normal"),
-  notes: optional(Joi.string().trim().max(500)),
-  items: Joi.array().min(1).unique("medicineId").required().items(Joi.object({
+  notes: optional(rules.plain(500)),
+  items: Joi.array().min(1).max(100).unique("medicineId").required().items(Joi.object({
     medicineId: id.required(),
-    quantity: Joi.number().integer().min(1).required(),
+    quantity: Joi.number().integer().min(1).max(1000000).required(),
     unitCost: money.required(),
   })).messages({ "array.unique": "A medicine can appear only once per purchase order." }),
 });
@@ -48,14 +49,15 @@ const statusSchema = Joi.object({ status: Joi.string().valid("Approved", "Ordere
 // Goods Received form: one line per PO item. Quantity 0 = not arrived (nothing else needed for that line).
 const arrived = { is: Joi.number().greater(0), then: Joi.required() };
 const receiveSchema = Joi.object({
-  lines: Joi.array().min(1).required().items(Joi.object({
+  lines: Joi.array().min(1).max(100).unique("purchaseOrderItemId").required().items(Joi.object({
     purchaseOrderItemId: id.required(),
-    quantity: Joi.number().integer().min(0).required(),
+    quantity: Joi.number().integer().min(0).max(1000000).required(),
     batchNumber: Joi.string().trim().max(50).allow("", null).when("quantity", { ...arrived, then: Joi.string().trim().max(50).required() }),
-    expiryDate: date.allow("", null).when("quantity", { ...arrived, then: date.required() }),
+    expiryDate: date.custom(rules.notPast).allow("", null).when("quantity", { ...arrived, then: date.custom(rules.notPast).required() }),
     purchasePrice: money.allow(null).when("quantity", { ...arrived, then: money.required() }),
   })),
-});
+}).custom((b, h) => (b.lines.some((l) => l.quantity > 0) ? b : h.message("Receive at least one item (a quantity above 0).")))
+  .messages({ "array.unique": "A purchase order line can appear only once." });
 
 // LoggedInUserId is always the token's user, never the body.
 const list = asyncHandler(async (req, res) => {

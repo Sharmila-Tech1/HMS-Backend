@@ -3,20 +3,29 @@ const Joi = require("joi");
 const service = require("./prescriptions.service");
 const { success } = require("../../utils/response");
 const { dateParam } = require("../../utils/date");
-const { asyncHandler } = require("../../middleware/error.middleware");
+const { asyncHandler, ApiError } = require("../../middleware/error.middleware");
+const rules = require("../../utils/rules");
 
 const text = (max) => Joi.string().trim().max(max).allow(null, "").empty("").default(null);
 const whole = (min, max) => Joi.number().integer().min(min).max(max).allow(null).default(null);
 // Vitals reach the procedure as numbers (the columns are INT/DECIMAL), so units are dropped: "72 bpm" -> 72, "98.6 F" -> 98.6.
 // ponytail: whole-number columns (pulse, SpO2, sugar) are rounded; add a unit-aware conversion only if the frontend ever sends C or lb.
-const vital = (whole) => Joi.any().empty(null, "").default(null).custom((v, h) => {
+// Each vital also has a believable range, so a typo like a pulse of 7200 or a weight of 0 is refused. (Temperature range covers both C and F.)
+const vital = (whole, min, max) => Joi.any().empty(null, "").default(null).custom((v, h) => {
   const n = parseFloat(String(v).replace(/,/g, ""));
-  return Number.isFinite(n) ? (whole ? Math.round(n) : n) : h.error("any.invalid");
+  if (!Number.isFinite(n)) return h.error("any.invalid");
+  if (n < min || n > max) return h.message(`{{#label}} must be between ${min} and ${max}.`);
+  return whole ? Math.round(n) : n;
 }).messages({ "any.invalid": "{{#label}} must be a number." });
 const bp = Joi.any().empty(null, "").default(null).custom((v, h) => {
   const m = /(\d{2,3})\s*\/\s*(\d{2,3})/.exec(String(v));
-  return m ? `${m[1]}/${m[2]}` : h.error("any.invalid");
+  if (!m) return h.error("any.invalid");
+  const [high, low] = [Number(m[1]), Number(m[2])];
+  if (high < 50 || high > 300 || low < 30 || low > 200 || low >= high) return h.message("{{#label}} must be a real reading such as 120/80 (top number higher than the bottom).");
+  return `${high}/${low}`;
 }).messages({ "any.invalid": "{{#label}} must look like 120/80." });
+// A follow-up date can't be in the past (one day of slack for time zones).
+const notPast = (v, h) => (v && v < new Date(Date.now() - 864e5).toISOString().slice(0, 10) ? h.message("{{#label}} can't be in the past.") : v);
 // Allowed values, from the CHECK constraints in the database (confirmed by the DB team). Form, Route and Timing have none yet, so they stay free text.
 const OPTIONS = {
   frequencies: ["1-0-0 (Morning)", "1-0-1 (Twice daily)", "1-1-1 (Thrice daily)", "0-0-1 (Night)", "SOS (As needed)", "Stat (Immediate single dose)"],
@@ -51,14 +60,14 @@ const diagnosisItem = item({
 
 // Fields shared by create and update. Names follow the procedures' parameters (camelCase).
 const clinical = {
-  patientName: text(200), age: whole(0, 150), gender: Joi.string().valid("Male", "Female", "Other").allow(null).default(null),
-  phone: text(20), category: text(100),
+  patientName: rules.personName(200).allow(null, "").empty("").default(null), age: whole(0, 150), gender: Joi.string().valid("Male", "Female", "Other").allow(null).default(null),
+  phone: rules.phone.allow(null, "").empty("").default(null), category: text(100),
   chiefComplaints: text(2000), clinicalObservations: text(2000), diagnosis: text(2000),
-  vitalsBp: bp, vitalsPulse: vital(true), vitalsSpo2: vital(true), vitalsTemp: vital(false), vitalsWeight: vital(false), vitalsHeight: vital(false),
-  vitalsBmi: vital(false), vitalsRbs: vital(true),
+  vitalsBp: bp, vitalsPulse: vital(true, 20, 300), vitalsSpo2: vital(true, 30, 100), vitalsTemp: vital(false, 30, 115), vitalsWeight: vital(false, 0.5, 500), vitalsHeight: vital(false, 20, 280),
+  vitalsBmi: vital(false, 5, 100), vitalsRbs: vital(true, 10, 1000),
   generalAdvice: text(4000), followUpDays: whole(0, 3650), followUpText: text(500),
-  followUpDate: dateParam.allow(null).default(null), adviceLanguage: text(30),
-  diagnoses: detailList(diagnosisItem), medicines: detailList(medicineItem), labs: detailList(labItem), orderedLabs: detailList(labItem),
+  followUpDate: dateParam.allow(null).default(null).custom(notPast), adviceLanguage: text(30),
+  diagnoses: detailList(diagnosisItem), medicines: detailList(medicineItem).unique("medicineId").messages({ "array.unique": "The same medicine is added twice." }), labs: detailList(labItem), orderedLabs: detailList(labItem),
   priority: Joi.string().valid(...OPTIONS.priorities).allow(null).default(null), uhid: text(50),
 };
 
@@ -112,6 +121,7 @@ const listResponse = (rows, { page, pageSize }, what) => {
 const create = asyncHandler(async (req, res) => {
   // The procedure needs a key. A retry that sends the same key never creates a second prescription; with none sent, a fresh one is made.
   const key = req.get("Idempotency-Key") || req.body.idempotencyKey || randomUUID();
+  if (key.length > 100) throw new ApiError(422, "Idempotency-Key can be at most 100 characters.");
   const data = await service.create(req.user.id, req.body, key);
   // A possible drug-allergy match creates nothing: show the warning, and resend with overrideAllergyWarning: true to go on.
   if (data?.WarningMessage) {

@@ -5,7 +5,7 @@ const app = require("../src/app");
 
 const admin = `Bearer ${signToken({ sub: 2, roleName: "Admin" })}`;
 const patient = `Bearer ${signToken({ sub: 8, roleName: "Patient" })}`;
-const body = { doctorId: 1, patientId: 5, appointmentDateTime: "2030-01-15T10:30", reason: "Fever" };
+const body = { doctorId: 1, patientId: 5, appointmentDateTime: "2027-03-16T10:30", reason: "Fever" };
 let rows;
 beforeEach(() => {
   rows = { patient: [{ PatientId: 5, UserId: 40 }] };
@@ -23,7 +23,7 @@ describe("POST /api/v1/admin/appointments", () => {
     expect(res.status).toBe(201);
     const call = sequelize.query.mock.calls.at(-1);
     expect(call[0]).toContain("sp_BookAppointment");
-    expect(call[1].replacements).toMatchObject({ userId: 40, doctorId: 1, appointmentDateTime: "2030-01-15T10:30:00" });
+    expect(call[1].replacements).toMatchObject({ userId: 40, doctorId: 1, appointmentDateTime: "2027-03-16T10:30:00" });
   });
 
   it("refuses guest patients (no login) and non-Admin tokens", async () => {

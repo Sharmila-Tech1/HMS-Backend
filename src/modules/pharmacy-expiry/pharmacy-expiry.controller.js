@@ -2,11 +2,12 @@ const Joi = require("joi");
 const service = require("./pharmacy-expiry.service");
 const { success } = require("../../utils/response");
 const { asyncHandler } = require("../../middleware/error.middleware");
+const rules = require("../../utils/rules");
 
 // Same conventions as the other pharmacy modules: blank = not sent; optional = null for the procedure.
 const optional = (schema) => schema.empty("").allow(null).default(null);
 const id = Joi.number().integer().positive();
-const text = (max) => Joi.string().trim().max(max);
+const text = rules.plain;
 
 // sp_GetExpiringBatches accepts ALL | EXPIRED | WITHIN_7_DAYS | WITHIN_30_DAYS | WITHIN_90_DAYS | OVER_90_DAYS
 // and rejects NULL. The page's tab keys (expired | 7 | 30 | 90 | 90plus) are mapped; the procedure's own
@@ -29,7 +30,7 @@ const returnsQuerySchema = Joi.object({ status: optional(text(30)) }); // empty 
 
 const createReturnSchema = Joi.object({
   batchId: id.required(),
-  quantity: Joi.number().integer().min(1).required(),
+  quantity: Joi.number().integer().min(1).max(1000000).required(),
   reason: text(500).required(), // sp_CreateSupplierReturn rejects an empty reason
   source: optional(text(150)), // page sends the supplier name
 });
