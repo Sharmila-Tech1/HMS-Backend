@@ -6,7 +6,7 @@ const app = require("../src/app");
 const patient = `Bearer ${signToken({ sub: 8, roleName: "Patient" })}`;
 const admin = `Bearer ${signToken({ sub: 2, roleName: "Admin" })}`;
 const API = "/api/v1/patient-appointments";
-const future = "2099-01-05T10:00";
+const future = `${new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10)}T10:00`; // a month ahead (booking is allowed up to 1 year)
 
 // The real column set of usp_Doctor_GetAllDoctors (camelCase, department instead of specialization).
 const row = (doctorId, firstName, lastName, departmentName, extra = {}) => ({
@@ -41,15 +41,21 @@ beforeEach(() => {
 afterEach(() => jest.restoreAllMocks());
 
 describe("GET /patient-appointments/landing-doctors (public)", () => {
-  it("returns only id, name, department, newest first, no token", async () => {
+  it("returns only id, name, department and fee, newest first, no token", async () => {
     const res = await request(app).get(`${API}/landing-doctors`);
     expect(res.status).toBe(200);
     expect(res.body.message).toBe("3 doctor(s) found.");
     expect(res.body.data).toEqual([
-      { DoctorId: 9, DoctorName: "Arjun Rao", DepartmentId: 2, DepartmentName: "Neurology" },
-      { DoctorId: 8, DoctorName: "Sita Devi", DepartmentId: 1, DepartmentName: "Cardiology" },
-      { DoctorId: 7, DoctorName: "Radha Krishna", DepartmentId: 1, DepartmentName: "Cardiology" },
+      { DoctorId: 9, DoctorName: "Arjun Rao", DepartmentId: 2, DepartmentName: "Neurology", ConsultationFee: 1000 },
+      { DoctorId: 8, DoctorName: "Sita Devi", DepartmentId: 1, DepartmentName: "Cardiology", ConsultationFee: 1000 },
+      { DoctorId: 7, DoctorName: "Radha Krishna", DepartmentId: 1, DepartmentName: "Cardiology", ConsultationFee: 1000 },
     ]);
+  });
+  it("each doctor shows their own fee", async () => {
+    publicRows.forEach((r, i) => { r.ConsultationFee = [500, 800, 1500][i]; });
+    const res = await request(app).get(`${API}/landing-doctors`);
+    expect(Object.fromEntries(res.body.data.map((d) => [d.DoctorId, d.ConsultationFee]))).toEqual({ 7: 500, 8: 1500, 9: 800 });
+    publicRows.forEach((r) => { r.ConsultationFee = 1000; });
   });
   it("filters by departmentId; empty = everyone; non-number = 422", async () => {
     expect((await request(app).get(`${API}/landing-doctors?departmentId=1`)).body.data.map((d) => d.DoctorId)).toEqual([8, 7]);
@@ -109,10 +115,10 @@ describe("PATCH /patient-appointments/:id/reschedule", () => {
     const res = await go();
     expect(res.status).toBe(200);
     expect(res.body.message).toBe("Appointment rescheduled successfully.");
-    expect(res.body.data).toEqual({ AppointmentId: 81, AppointmentDateTime: "2099-01-05T10:00:00", Status: "Rescheduled", Message: "Appointment rescheduled successfully." });
+    expect(res.body.data).toEqual({ AppointmentId: 81, AppointmentDateTime: `${future.slice(0, 10)}T10:00:00`, Status: "Rescheduled", Message: "Appointment rescheduled successfully." });
     const call = sequelize.query.mock.calls.at(-1);
     expect(call[0]).toContain("sp_RescheduleAppointment");
-    expect(call[1].replacements).toMatchObject({ actor: 8, appointmentId: 81, newAppointmentDateTime: "2099-01-05T10:00:00" });
+    expect(call[1].replacements).toMatchObject({ actor: 8, appointmentId: 81, newAppointmentDateTime: `${future.slice(0, 10)}T10:00:00` });
   });
   it("404 for someone else's or unknown appointment", async () => {
     const res = await go(99);
@@ -124,11 +130,11 @@ describe("PATCH /patient-appointments/:id/reschedule", () => {
     expect([res.status, res.body.message]).toEqual([409, "This appointment is already Cancelled and cannot be rescheduled."]);
   });
   it("409 outside the doctor's slots, 409 booked slot, 400 past time, 422 bad format", async () => {
-    expect((await go(81, { newAppointmentDateTime: "2099-01-05T10:10" })).body.message).toMatch(/not available at this time/);
-    const booked = await go(81, { newAppointmentDateTime: "2099-01-05T10:15" });
+    expect((await go(81, { newAppointmentDateTime: `${future.slice(0, 10)}T10:10` })).body.message).toMatch(/not available at this time/);
+    const booked = await go(81, { newAppointmentDateTime: `${future.slice(0, 10)}T10:15` });
     expect([booked.status, booked.body.message]).toEqual([409, "This slot is already booked. Please pick another time."]);
     const past = await go(81, { newAppointmentDateTime: "2020-01-05T10:00" });
-    expect([past.status, past.body.message]).toEqual([400, "Appointment must be in the future."]);
+    expect(past.status).toBe(422); // refused by the backend before the procedure (which also rejects past times with 400)
     const bad = await go(81, { newAppointmentDateTime: "23-11-2026 10:00" });
     expect(bad.status).toBe(422);
     expect(calls.some((c) => c.includes("sp_RescheduleAppointment"))).toBe(false);
@@ -172,7 +178,7 @@ describe("DepartmentId is filled from the doctor when the screen omits it", () =
       return [{ StatusCode: 201, AppointmentId: 1, Message: "Booked." }];
     });
     const res = await request(app).post("/api/v1/superadmin/appointments").set("Authorization", su)
-      .send({ doctorId: 9, patientId: 5, appointmentDateTime: "2099-01-05T10:30" });
+      .send({ doctorId: 9, patientId: 5, appointmentDateTime: `${future.slice(0, 10)}T10:30` });
     expect(res.status).toBe(201);
     expect(sequelize.query.mock.calls.at(-1)[1].replacements.departmentId).toBe(2); // Arjun Rao, Neurology
   });
