@@ -2,14 +2,23 @@ const Joi = require("joi");
 
 // Shared field rules. Lengths stay with each form; these only say what a valid value looks like.
 const personName = (max) => Joi.string().trim().max(max)
-  .pattern(/^\p{L}[\p{L} .'-]*$/u).messages({ "string.pattern.base": "{#label} can contain only letters, spaces and . ' -" });
+  .pattern(/^\p{L}[\p{L}\p{M} .'’-]*$/u).messages({ "string.pattern.base": "{#label} can contain only letters, spaces and . ' -" });
 
 // 7-15 digits, optional leading +, spaces or hyphens between digits: 9876543210, +91 98765 43210
 const phone = Joi.string().trim().max(20)
   .pattern(/^\+?\d[\d\s-]{5,17}\d$/).messages({ "string.pattern.base": "{#label} must be a valid phone number (digits only, optional +)." });
 
-const username = Joi.string().trim().min(3).max(50)
-  .pattern(/^[A-Za-z0-9._-]+$/).messages({ "string.pattern.base": "{#label} can contain only letters, numbers and . _ -" });
+// Names that must not be taken as a username (they look like roles or system accounts).
+const RESERVED_USERNAMES = ["admin", "administrator", "superadmin", "root", "system", "support", "doctor", "pharmacist", "patient", "null", "undefined"];
+// 3-50 characters: letters, numbers and . _ - ; starts with a letter, ends with a letter or number, no two special characters in a row.
+const username = Joi.string().trim().min(3).max(50).custom((v, h) => {
+  if (!/^[A-Za-z0-9._-]+$/.test(v)) return h.message("{{#label}} can contain only letters, numbers and . _ -");
+  if (!/^[A-Za-z]/.test(v)) return h.message("{{#label}} must start with a letter.");
+  if (!/[A-Za-z0-9]$/.test(v)) return h.message("{{#label}} must end with a letter or number.");
+  if (/[._-]{2}/.test(v)) return h.message("{{#label}} can't have two special characters in a row.");
+  if (RESERVED_USERNAMES.includes(v.toLowerCase())) return h.message("{{#label}} is reserved. Choose another username.");
+  return v;
+});
 
 // New passwords only. Login stays lenient so existing accounts can still sign in.
 const strongPassword = Joi.string().min(8).max(128)

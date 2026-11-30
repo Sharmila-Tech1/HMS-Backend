@@ -60,7 +60,7 @@ const diagnosisItem = item({
 
 // Fields shared by create and update. Names follow the procedures' parameters (camelCase).
 const clinical = {
-  patientName: rules.personName(200).allow(null, "").empty("").default(null), age: whole(0, 150), gender: Joi.string().valid("Male", "Female", "Other").allow(null).default(null),
+  patientName: rules.plain(200).allow(null, "").empty("").default(null), age: whole(0, 150), gender: Joi.string().valid("Male", "Female", "Other").allow(null).default(null),
   phone: rules.phone.allow(null, "").empty("").default(null), category: text(100),
   chiefComplaints: text(2000), clinicalObservations: text(2000), diagnosis: text(2000),
   vitalsBp: bp, vitalsPulse: vital(true, 20, 300), vitalsSpo2: vital(true, 30, 100), vitalsTemp: vital(false, 30, 115), vitalsWeight: vital(false, 0.5, 500), vitalsHeight: vital(false, 20, 280),

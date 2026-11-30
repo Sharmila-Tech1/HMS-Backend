@@ -36,8 +36,6 @@ Send `Authorization: Bearer <token>` on every route except logins, patient regis
 | Method | Path | Token | Stored procedure |
 |---|---|---|---|
 | POST | `/auth/login` | — | users / user_roles / roles. SuperAdmin and Admin accounts only (others get data.StatusCode 403 and use their own `/…-auth/login`) |
-| POST | `/auth/superadmin-login` | — | users / user_roles / roles |
-| POST | `/auth/admin-login` | — | users / user_roles / roles |
 | POST | `/patient-auth/register` | — or SuperAdmin / Admin | Full patient registration (account + profile): sp_RegisterPatient. No token = self-signup (landing page); a SuperAdmin or Admin token = registered by staff from their portal |
 | POST | `/patient-auth/login` | — | sp_GetPatientForLogin |
 | POST | `/doctor-auth/register` | SuperAdmin | Full doctor registration (account + profile in one call): sp_RegisterDoctor |

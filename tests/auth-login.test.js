@@ -72,18 +72,3 @@ describe("POST /auth/login (SuperAdmin and Admin only)", () => {
     expect((await login("login", { usernameOrEmail: "ravi", password: "123" })).status).toBe(422);
   });
 });
-
-describe("role-specific logins still work as before", () => {
-  it("admin-login accepts an Admin and refuses a SuperAdmin", async () => {
-    dbReturns(account("Admin"));
-    expect((await login("admin-login")).body.data).toMatchObject({ StatusCode: 200, RoleName: "Admin" });
-    jest.restoreAllMocks();
-    dbReturns(account("SuperAdmin"));
-    expect((await login("admin-login")).body.data).toMatchObject({ StatusCode: 403, Message: "This account is not a Admin account." });
-  });
-
-  it("superadmin-login picks the SuperAdmin role of a two-role user", async () => {
-    dbReturns(account("Admin"), account("SuperAdmin"));
-    expect((await login("superadmin-login")).body.data).toMatchObject({ StatusCode: 200, RoleName: "SuperAdmin" });
-  });
-});

@@ -19,7 +19,7 @@ describe("Doctor validations", () => {
   });
 
   it.each([
-    [{ patientName: "R2D2" }, "patientName"],
+    [{ patientName: "<b>x</b>" }, "patientName"],
     [{ phone: "999" }, "phone"],
     [{ vitalsPulse: 7200 }, "vitalsPulse"],
     [{ vitalsSpo2: 150 }, "vitalsSpo2"],

@@ -48,6 +48,18 @@ router.get("/:id", validate(Joi.object({ id: Joi.number().integer().positive().r
   return success(res, { data: row, message: "OK" });
 }));
 
+// Start Consult -> "In Consultation", Complete Consult -> "Completed", or "Cancelled". Saving a prescription does not change the status.
+// sp_Doctor_UpdateAppointmentStatus checks ownership (403), existence (404) and the allowed move (409); the doctor comes from the token.
+const DOCTOR_STATUSES = ["In Consultation", "Completed", "Cancelled"];
+const statusBody = Joi.object({ status: Joi.string().trim().valid(...DOCTOR_STATUSES).required() });
+router.patch("/:id/status", validate(Joi.object({ id: Joi.number().integer().positive().required() }), { source: "params" }), validate(statusBody), asyncHandler(async (req, res) => {
+  const [row = {}] = await runSp(
+    "EXEC dbo.sp_Doctor_UpdateAppointmentStatus @LoggedInUserId = :userId, @AppointmentId = :id, @Status = :status",
+    { userId: req.user.id, id: req.params.id, status: req.body.status }
+  );
+  return success(res, { data: row, message: row.Message || "Appointment status updated." });
+}));
+
 // Documents the patient uploaded (jpg/png/pdf prescriptions, reports). The procedures check that the appointment belongs to this doctor;
 // FilePath stays internal, the file is fetched through /download.
 const appointmentParams = Joi.object({ id: Joi.number().integer().positive().required(), documentId: Joi.number().integer().positive() });

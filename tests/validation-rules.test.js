@@ -53,3 +53,13 @@ describe("SuperAdmin routes use the rules", () => {
     expect(fields).toEqual(expect.arrayContaining(["firstName", "phone"]));
   });
 });
+
+describe("person names in other scripts", () => {
+  const { personName } = require("../src/utils/rules");
+  it.each(["రవి కుమార్", "रवि कुमार", "José Núñez", "O’Neil", "Mary-Jane O'Neil"])("%s is a valid name", (n) => {
+    expect(personName(100).validate(n).error).toBeUndefined();
+  });
+  it.each(["R2D2", "ravi_k", "<b>x</b>", "1Ravi"])("%s is refused", (n) => {
+    expect(personName(100).validate(n).error).toBeDefined();
+  });
+});
