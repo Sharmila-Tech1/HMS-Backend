@@ -7,8 +7,8 @@ const http = require("http");
 const app = require("../src/app");
 
 const ROLES = [
-  ["SuperAdmin", "SMOKE_SUPERADMIN", "/auth/superadmin-login"],
-  ["Admin", "SMOKE_ADMIN", "/auth/admin-login"],
+  ["SuperAdmin", "SMOKE_SUPERADMIN", "/auth/login"],
+  ["Admin", "SMOKE_ADMIN", "/auth/login"],
   ["Doctor", "SMOKE_DOCTOR", "/doctor-auth/login"],
   ["Patient", "SMOKE_PATIENT", "/patient-auth/login"],
   ["Pharmacist", "SMOKE_PHARMACIST", "/pharmacist-auth/login"],
@@ -24,7 +24,7 @@ function routesOf(stack, prefix = "", out = []) {
   }
   return out;
 }
-const all = routesOf(app._router.stack);
+const all = routesOf(app._router.stack).map((r) => ({ ...r, path: r.path.replace(/^\/api\/v1/, "") })); // paths are called under the /api/v1 base below
 const gets = all.filter((r) => r.method === "GET" && !r.path.includes(":"));
 const withParams = all.filter((r) => r.method === "GET" && r.path.includes(":"));
 const writes = all.filter((r) => r.method !== "GET");
