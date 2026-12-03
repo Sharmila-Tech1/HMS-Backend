@@ -1,0 +1,495 @@
+{
+  "info": {
+    "name": "CareSphere - Pharmacy Expiry Tracking API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Expiry Tracking + supplier returns APIs. Run \"Pharmacist login\" first (saves {{pharmacistToken}}). Every response is { success, message, data, meta? }. Errors: 401 no/expired token, 403 wrong role or inactive account, 404 not found, 409 conflict, 422 validation (errors[] lists each field), 400 other procedure rules. Each request has saved example responses."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://10.10.10.86:5000/api/v1"
+    },
+    {
+      "key": "pharmacistToken",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Pharmacist login",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/pharmacist-auth/login",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "pharmacist-auth",
+            "login"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"usernameOrEmail\": \"pharm1\",\n  \"password\": \"Pharm@123\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const t = pm.response.json().data?.token;",
+              "if (t) pm.collectionVariables.set('pharmacistToken', t);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get expiring batches",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{pharmacistToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/pharmacy-expiry/batches?bucket=",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "pharmacy-expiry",
+            "batches"
+          ],
+          "query": [
+            {
+              "key": "bucket",
+              "value": ""
+            }
+          ]
+        },
+        "description": "Expiry Tracking batch table. Leave bucket empty to get every batch (the page loads this once and counts the tabs from each row's Bucket). Or pass a tab: expired | 7 | 30 | 90 | 90plus. Bucket in each row: EXPIRED | WITHIN_7_DAYS | WITHIN_30_DAYS | WITHIN_90_DAYS | OVER_90_DAYS."
+      },
+      "response": [
+        {
+          "name": "200 OK",
+          "originalRequest": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pharmacistToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy-expiry/batches?bucket=",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy-expiry",
+                "batches"
+              ],
+              "query": [
+                {
+                  "key": "bucket",
+                  "value": ""
+                }
+              ]
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"success\": true,\n  \"message\": \"3 batch(es) found.\",\n  \"data\": [\n    {\n      \"BatchId\": 3,\n      \"MedicineId\": 6,\n      \"MedicineName\": \"Cetirizine 10mg\",\n      \"BatchNumber\": \"CTZ-2609\",\n      \"ExpiryDate\": \"2026-09-30T00:00:00.000Z\",\n      \"DaysLeft\": -34,\n      \"Quantity\": 50,\n      \"Unit\": \"Tablet\",\n      \"SupplierId\": 2,\n      \"SupplierName\": \"Cipla Ltd.\",\n      \"Bucket\": \"EXPIRED\"\n    },\n    {\n      \"BatchId\": 7,\n      \"MedicineId\": 2,\n      \"MedicineName\": \"Amoxicillin 250mg\",\n      \"BatchNumber\": \"AMX-2611\",\n      \"ExpiryDate\": \"2026-11-20T00:00:00.000Z\",\n      \"DaysLeft\": 17,\n      \"Quantity\": 30,\n      \"Unit\": \"Capsule\",\n      \"SupplierId\": 4,\n      \"SupplierName\": \"Sun Pharma\",\n      \"Bucket\": \"WITHIN_30_DAYS\"\n    },\n    {\n      \"BatchId\": 9,\n      \"MedicineId\": 4,\n      \"MedicineName\": \"Pan 40\",\n      \"BatchNumber\": \"PAN-2703\",\n      \"ExpiryDate\": \"2027-03-31T00:00:00.000Z\",\n      \"DaysLeft\": 148,\n      \"Quantity\": 120,\n      \"Unit\": \"Tablet\",\n      \"SupplierId\": 2,\n      \"SupplierName\": \"Cipla Ltd.\",\n      \"Bucket\": \"OVER_90_DAYS\"\n    }\n  ]\n}"
+        },
+        {
+          "name": "422 Invalid bucket",
+          "originalRequest": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pharmacistToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy-expiry/batches?bucket=soon",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy-expiry",
+                "batches"
+              ],
+              "query": [
+                {
+                  "key": "bucket",
+                  "value": "soon"
+                }
+              ]
+            }
+          },
+          "status": "Unprocessable Entity",
+          "code": 422,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"success\": false,\n  \"message\": \"Validation failed.\",\n  \"errors\": [\n    {\n      \"field\": \"bucket\",\n      \"message\": \"bucket must be one of: expired, 7, 30, 90, 90plus (or empty for all).\"\n    }\n  ]\n}"
+        }
+      ]
+    },
+    {
+      "name": "Get supplier returns",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{pharmacistToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/pharmacy-expiry/returns?status=",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "pharmacy-expiry",
+            "returns"
+          ],
+          "query": [
+            {
+              "key": "status",
+              "value": ""
+            }
+          ]
+        },
+        "description": "Returns log on Expiry Tracking. status filter: Pending | Dispatched | Accepted (empty = all)."
+      },
+      "response": [
+        {
+          "name": "200 OK",
+          "originalRequest": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pharmacistToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy-expiry/returns?status=",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy-expiry",
+                "returns"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": ""
+                }
+              ]
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"success\": true,\n  \"message\": \"2 return(s) found.\",\n  \"data\": [\n    {\n      \"ReturnId\": 12,\n      \"ReturnNumber\": \"RET-0012\",\n      \"CreatedAt\": \"2026-11-03T08:15:00.000Z\",\n      \"MedicineId\": 2,\n      \"MedicineName\": \"Amoxicillin 250mg\",\n      \"BatchNumber\": \"AMX-2611\",\n      \"ReturnType\": \"Supplier Return\",\n      \"Quantity\": 30,\n      \"Source\": \"Sun Pharma\",\n      \"SupplierName\": \"Sun Pharma\",\n      \"Reason\": \"Batch expiring in 17 days\",\n      \"Status\": \"Pending\"\n    },\n    {\n      \"ReturnId\": 11,\n      \"ReturnNumber\": \"RET-0011\",\n      \"CreatedAt\": \"2026-10-30T10:40:00.000Z\",\n      \"MedicineId\": 6,\n      \"MedicineName\": \"Cetirizine 10mg\",\n      \"BatchNumber\": \"CTZ-2609\",\n      \"ReturnType\": \"Supplier Return\",\n      \"Quantity\": 50,\n      \"Source\": \"Cipla Ltd.\",\n      \"SupplierName\": \"Cipla Ltd.\",\n      \"Reason\": \"Batch expired\",\n      \"Status\": \"Dispatched\"\n    }\n  ]\n}"
+        }
+      ]
+    },
+    {
+      "name": "Create supplier return",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{pharmacistToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/pharmacy-expiry/returns",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "pharmacy-expiry",
+            "returns"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"batchId\": 7,\n  \"quantity\": 30,\n  \"reason\": \"Batch expiring in 17 days\",\n  \"source\": \"Sun Pharma\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "description": "\"Return to supplier\" button on a batch. Required: batchId (from API 2), quantity >= 1 (not more than the batch stock), reason (max 500, e.g. \"Batch expired\" / \"Batch expiring in N days\"). source optional (max 150) - the page sends the supplier name. Starts as Pending."
+      },
+      "response": [
+        {
+          "name": "201 Created",
+          "originalRequest": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pharmacistToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy-expiry/returns",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy-expiry",
+                "returns"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"batchId\": 7,\n  \"quantity\": 30,\n  \"reason\": \"Batch expiring in 17 days\",\n  \"source\": \"Sun Pharma\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "status": "Created",
+          "code": 201,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"success\": true,\n  \"message\": \"Supplier return RET-0012 created.\",\n  \"data\": {\n    \"success\": true,\n    \"message\": \"Supplier return RET-0012 created.\",\n    \"ReturnId\": 12,\n    \"ReturnNumber\": \"RET-0012\",\n    \"RemainingBatchQuantity\": 0\n  }\n}"
+        },
+        {
+          "name": "422 Reason missing",
+          "originalRequest": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pharmacistToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy-expiry/returns",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy-expiry",
+                "returns"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"batchId\": 7,\n  \"quantity\": 30\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "status": "Unprocessable Entity",
+          "code": 422,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"success\": false,\n  \"message\": \"Validation failed.\",\n  \"errors\": [\n    {\n      \"field\": \"reason\",\n      \"message\": \"\\\"reason\\\" is required\"\n    }\n  ]\n}"
+        }
+      ]
+    },
+    {
+      "name": "Update supplier return status",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{pharmacistToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/pharmacy-expiry/returns/12/status",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "pharmacy-expiry",
+            "returns",
+            "12",
+            "status"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"Dispatched\",\n  \"notes\": \"Sent with courier, AWB 55123\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "description": "\"Mark sent\" (Pending -> Dispatched) and \"Supplier accepted\" (Dispatched -> Accepted). notes optional (max 500)."
+      },
+      "response": [
+        {
+          "name": "200 OK",
+          "originalRequest": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pharmacistToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy-expiry/returns/12/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy-expiry",
+                "returns",
+                "12",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Dispatched\",\n  \"notes\": \"Sent with courier, AWB 55123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"success\": true,\n  \"message\": \"RET-0012 marked as Dispatched.\",\n  \"data\": {\n    \"success\": true,\n    \"message\": \"RET-0012 marked as Dispatched.\"\n  }\n}"
+        },
+        {
+          "name": "409 Invalid status change",
+          "originalRequest": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pharmacistToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy-expiry/returns/12/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy-expiry",
+                "returns",
+                "12",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Dispatched\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "status": "Conflict",
+          "code": 409,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"success\": false,\n  \"message\": \"Invalid status transition from Accepted to Dispatched.\"\n}"
+        }
+      ]
+    }
+  ]
+}
