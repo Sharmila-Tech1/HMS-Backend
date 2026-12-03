@@ -41,6 +41,22 @@ router.get("/", validate(querySchema, { source: "query" }), asyncHandler(async (
   return success(res, { data, meta, message: `${meta.total} appointment(s) found.` });
 }));
 
+// The doctor's own patients: one row per patient who has an appointment with this doctor (built from the same procedure, so the
+// doctor-only rule stays in the database). ?search= &filter[Column]= &page= &pageSize= work as on the other lists.
+router.get("/patients", validate(Joi.object(LIST_KEYS), { source: "query" }), asyncHandler(async (req, res) => {
+  const rows = await getMine(req.user.id, {});
+  const byPatient = new Map();
+  for (const r of rows) {
+    const p = byPatient.get(r.PatientId) || { PatientId: r.PatientId, PatientName: r.PatientName, PatientMRN: r.PatientMRN, PatientPhone: r.PatientPhone, TotalAppointments: 0, LastAppointmentDateTime: null, LastStatus: null };
+    p.TotalAppointments += 1;
+    if (!p.LastAppointmentDateTime || new Date(r.AppointmentDateTime) > new Date(p.LastAppointmentDateTime)) { p.LastAppointmentDateTime = r.AppointmentDateTime; p.LastStatus = r.Status; }
+    byPatient.set(r.PatientId, p);
+  }
+  const patients = [...byPatient.values()].sort((a, b) => String(a.PatientName).localeCompare(String(b.PatientName)));
+  const { data, meta } = listPage(patients, req.query);
+  return success(res, { data, meta, message: `${meta.total} patient(s) found.` });
+}));
+
 // One of the doctor's own appointments by id (404 if it isn't theirs).
 router.get("/:id", validate(Joi.object({ id: Joi.number().integer().positive().required() }), { source: "params" }), asyncHandler(async (req, res) => {
   const [row] = await getMine(req.user.id, { appointmentId: req.params.id });
