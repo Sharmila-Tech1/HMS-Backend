@@ -1,6 +1,7 @@
 const { QueryTypes } = require("sequelize");
 const { sequelize } = require("../../config/database");
 const { comparePassword } = require("../../utils/password");
+const { checkLoginAttempt } = require("./login-attempts");
 const { signToken } = require("../../utils/jwt");
 
 /**
@@ -30,7 +31,10 @@ async function loginByRole(usernameOrEmail, password, expectedRole = null) {
   // A user can hold several roles (user_roles); take the one asked for, else the first active one.
   const user = (allowed.length && rows.find((r) => allowed.includes(r.roleName))) || rows.find((r) => r.roleName) || rows[0];
 
-  if (!user) return { StatusCode: 404, Username: null, Email: null, RoleName: null, Message: "Account not found." };
+  if (!user) {
+    await checkLoginAttempt(null, value, () => false);
+    return { StatusCode: 404, Username: null, Email: null, RoleName: null, Message: "Account not found." };
+  }
   if (user.isLocked) return { StatusCode: 423, Username: user.username, Email: user.email, RoleName: user.roleName, Message: "This account is locked." };
   if (!user.isActive) return { StatusCode: 403, Username: user.username, Email: user.email, RoleName: user.roleName, Message: "This account is inactive." };
   if (!user.roleName) {
@@ -47,7 +51,8 @@ async function loginByRole(usernameOrEmail, password, expectedRole = null) {
   // src/utils/generatePasswordHash.js when inserting/resetting an account
   // by hand) — any row still holding a plain-text value will fail to log in
   // until it's regenerated.
-  const valid = Boolean(user.passwordHash) && (await comparePassword(password, user.passwordHash)); // no hash = can't log in, not a 500
+  const valid = await checkLoginAttempt(user.id, value,
+    () => Boolean(user.passwordHash) && comparePassword(password, user.passwordHash));
   if (!valid) return { StatusCode: 401, Username: user.username, Email: user.email, RoleName: user.roleName, Message: "Invalid username/email or password." };
 
   const token = signToken({ sub: user.id, roleName: user.roleName });
@@ -71,7 +76,7 @@ async function loginAsAdmin(usernameOrEmail, password) {
   return loginByRole(usernameOrEmail, password, "Admin");
 }
 
-/** POST /auth/login: SuperAdmin and Admin only, no role picked in the UI. Doctors, pharmacists and patients use their own /…-auth/login. */
+/** POST /auth/login: SuperAdmin and Admin only (no role picker). Doctors, pharmacists and patients use their own /…-auth/login. */
 async function loginAnyRole(usernameOrEmail, password) {
   return loginByRole(usernameOrEmail, password, ["SuperAdmin", "Admin"]);
 }

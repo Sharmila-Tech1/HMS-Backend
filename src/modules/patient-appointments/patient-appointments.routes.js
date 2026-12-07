@@ -1,3 +1,4 @@
+const { bookingSourceLimiter } = require("../../middleware/rate-limit.middleware");
 const { Router } = require("express");
 const controller = require("./patient-appointments.controller");
 const { requireTokenRole } = require("../../middleware/auth.middleware");
@@ -9,8 +10,7 @@ const slotIdSchemas = require("../doctor-availability/doctor-availability.contro
 const router = Router();
 
 // Public (no token): must stay above the Patient-only guard below.
-// ponytail: no rate limit, same as /patient-auth/register; add express-rate-limit here if bots start spamming bookings.
-router.post("/book-from-landing", validate(landingBookSchema), controller.bookFromLandingPage);
+router.post("/book-from-landing", bookingSourceLimiter, validate(landingBookSchema), controller.bookFromLandingPage);
 
 // Public doctor names for the landing page (id, name, speciality only).
 router.get("/landing-doctors", validate(landingDoctorsQuerySchema, { source: "query" }), controller.landingDoctors);

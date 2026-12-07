@@ -1,3 +1,4 @@
+const { registrationSourceLimiter,staffRegistrationLimiter } = require("../../middleware/rate-limit.middleware");
 const { Router } = require("express");
 const controller = require("./patient-registration.controller");
 const { requireTokenRole } = require("../../middleware/auth.middleware");
@@ -11,8 +12,26 @@ const { validate } = require("../../middleware/validation.middleware");
 const staffIfToken = (req, res, next) =>
   req.headers.authorization ? requireTokenRole("SuperAdmin", "Admin")(req, res, next) : next();
 
+const limitRegistration = (req, res, next) => {
+  const limiter = req.user
+    ? staffRegistrationLimiter
+    : registrationSourceLimiter;
+
+  return limiter(req, res, next);
+};
+
 const router = Router();
-router.post("/register", staffIfToken, validate(controller.schemas.registerSchema), controller.register);
+
+router.post(
+  "/register",
+  staffIfToken,
+  limitRegistration,
+  validate(controller.schemas.registerSchema),
+  controller.register
+);
+
+// (old router)
+// router.post("/register", registrationSourceLimiter, staffIfToken, validate(controller.schemas.registerSchema), controller.register);
 
 // GET /patient-auth/username-available?username=ravi01 -> { available: true|false }. Public (landing page signup).
 // ponytail: no rate limit; add express-rate-limit here if someone starts probing usernames.
