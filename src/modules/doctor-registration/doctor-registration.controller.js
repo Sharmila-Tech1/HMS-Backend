@@ -4,6 +4,7 @@ const { success } = require("../../utils/response");
 const { asyncHandler } = require("../../middleware/error.middleware");
 const { dateParam } = require("../../utils/date");
 const { createAccountSchema } = require("../accounts/accounts.controller").schemas;
+const rules = require("../../utils/rules");
 
 const optional = (schema) => schema.allow(null, "").empty("").default(null);
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -11,15 +12,15 @@ const time = Joi.string().pattern(/^([01]\d|2[0-3]):[0-5]\d$/).messages({ "strin
 
 // The form's doctor details. Lengths mirror the usp_Doctor_* parameters.
 const profileFields = {
-  firstName: Joi.string().trim().max(50).required(),
-  lastName: optional(Joi.string().trim().max(50)),
+  firstName: rules.personName(50).required(),
+  lastName: optional(rules.personName(50)),
   gender: Joi.string().valid("Male", "Female", "Other").required(),
   departmentId: Joi.number().integer().positive().required(), // the doctor's department (@DepartmentId; was the specialization text)
   yearsOfExperience: Joi.number().integer().min(0).max(70).required(),
   qualificationDegree: Joi.string().trim().max(255).required(),
-  phone: Joi.string().trim().max(20).required(),
+  phone: rules.phone.required(),
   email: Joi.string().trim().lowercase().email().max(150).required(),
-  consultationFee: Joi.number().min(0).precision(2).required(),
+  consultationFee: Joi.number().min(0).max(100000).precision(2).required(),
   availableDays: Joi.array().items(Joi.string().valid(...DAYS)).unique().default([]), // ["Mon","Tue",...]
   opdStartTime: optional(time), // "09:00"
   opdEndTime: optional(time), // "14:00"
@@ -37,8 +38,11 @@ const toDb = ({ availableDays, qualificationDegree, ...rest }) => ({
   qualification: qualificationDegree,
   availableDays: availableDays.length ? availableDays.join(",") : null,
 });
-const endAfterStart = (v, helpers) =>
-  (v.opdStartTime && v.opdEndTime && v.opdEndTime <= v.opdStartTime ? helpers.message("opdEndTime must be after opdStartTime.") : v);
+const endAfterStart = (v, helpers) => {
+  if (v.opdStartTime && v.opdEndTime && v.opdEndTime <= v.opdStartTime) return helpers.message("opdEndTime must be after opdStartTime.");
+  if (v.dateOfJoining && v.endOfWorkingDate && v.endOfWorkingDate < v.dateOfJoining) return helpers.message("endOfWorkingDate can't be before dateOfJoining.");
+  return v;
+};
 
 const profileSchema = Joi.object(profileFields).custom(endAfterStart);
 const registerSchema = Joi.object({

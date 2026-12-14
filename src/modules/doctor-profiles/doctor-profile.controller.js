@@ -7,11 +7,12 @@ const { byIdOrUsername } = require("../../utils/lookup");
 
 // Same fields and rules as the registration form (usp_Doctor_UpdateProfile takes every one of them).
 const { profileSchema, toDb } = require("../doctor-registration/doctor-registration.controller").schemas;
+const rules = require("../../utils/rules");
 
 // Profile for an existing Doctor-role user: identify them by userId or username.
 const createSchema = profileSchema.keys({
   userId: Joi.number().integer().positive(),
-  username: Joi.string().trim().min(3).max(50),
+  username: rules.username,
 }).or("userId", "username");
 
 const list = asyncHandler(async (req, res) => success(res, listPage(await service.list(req.user.id), req.query)));

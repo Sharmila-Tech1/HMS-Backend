@@ -3,14 +3,15 @@ const controller = require("./patient-appointments.controller");
 const { requireTokenRole } = require("../../middleware/auth.middleware");
 const { pageable } = require("../../utils/paginate");
 const { validate } = require("../../middleware/validation.middleware");
+const { rateLimit } = require("../../middleware/rate-limit.middleware");
 
 const { bookSchema, landingBookSchema, idParamSchema, rescheduleSchema, doctorsQuerySchema, landingDoctorsQuerySchema } = controller.schemas;
 const slotIdSchemas = require("../doctor-availability/doctor-availability.controller").schemas;
 const router = Router();
 
 // Public (no token): must stay above the Patient-only guard below.
-// ponytail: no rate limit, same as /patient-auth/register; add express-rate-limit here if bots start spamming bookings.
-router.post("/book-from-landing", validate(landingBookSchema), controller.bookFromLandingPage);
+// Limited to 10 bookings per hour per IP.
+router.post("/book-from-landing", rateLimit(10, 60 * 60 * 1000), validate(landingBookSchema), controller.bookFromLandingPage);
 
 // Public doctor names for the landing page (id, name, speciality only).
 router.get("/landing-doctors", validate(landingDoctorsQuerySchema, { source: "query" }), controller.landingDoctors);

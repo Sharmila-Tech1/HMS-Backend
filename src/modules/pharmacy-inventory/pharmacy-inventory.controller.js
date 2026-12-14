@@ -2,17 +2,18 @@ const Joi = require("joi");
 const service = require("./pharmacy-inventory.service");
 const { success } = require("../../utils/response");
 const { asyncHandler } = require("../../middleware/error.middleware");
+const rules = require("../../utils/rules");
 
 // Optional fields default to null because the procedures take every parameter.
 // A blank value ("categoryId=" from an "All" filter, "" from an empty input) counts as not sent.
 const optional = (schema) => schema.empty("").allow(null).default(null);
 const orDefault = (schema, value) => schema.empty("").default(value);
 const id = Joi.number().integer().positive();
-const text = (max) => Joi.string().trim().max(max);
+const text = rules.plain;
 const search = optional(text(150));
-const date = Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/).message("{{#label}} must be a date in YYYY-MM-DD format");
-const money = Joi.number().min(0).precision(2);
-const count = Joi.number().integer().min(0);
+const date = rules.isoDate;
+const money = Joi.number().min(0).max(10000000).precision(2);
+const count = Joi.number().integer().min(0).max(1000000);
 
 // Values the procedures accept (same lists as the Inventory page).
 const STATUSES = ["In Stock", "Low Stock", "Critical", "Out of Stock", "Expiring Soon", "Expired"];
@@ -47,6 +48,7 @@ const createDosageFormSchema = Joi.object({
 const createSupplierSchema = Joi.object({
   supplierName: text(150).required(),
   phone: Joi.string().trim().pattern(/^[0-9+\-\s()]{7,20}$/).required()
+    .custom(rules.digitCount(7, 15))
     .messages({ "string.pattern.base": "phone must be 7-20 digits (+, -, spaces and brackets allowed)." }),
   contactPerson: optional(text(100)),
   email: optional(Joi.string().trim().lowercase().email({ tlds: { allow: false } }).max(150)), // any domain ending
@@ -70,7 +72,7 @@ const batchesQuerySchema = Joi.object({
   medicineId: optional(id),
   search,
   expiryStatus: orDefault(Joi.string().uppercase().valid("ALL", "EXPIRED", "EXPIRING", "VALID"), "ALL"),
-  expiryWithinDays: orDefault(count, 30),
+  expiryWithinDays: orDefault(count.max(3650), 30),
   includeZeroStock: orDefault(Joi.boolean(), true),
 });
 
@@ -81,7 +83,7 @@ const stockMovementsQuerySchema = Joi.object({
   fromDate: optional(date),
   toDate: optional(date),
   topN: orDefault(Joi.number().integer().min(1).max(100000), 500),
-});
+}).custom((q, h) => (q.fromDate && q.toDate && q.toDate < q.fromDate ? h.message("toDate can't be before fromDate.") : q));
 
 // Add New Medicine form. The procedure re-checks everything (duplicates, expiry after today, pack multiples).
 const hasStock = Joi.ref("openingStock");
@@ -94,32 +96,37 @@ const createSchema = Joi.object({
   unit: text(30).required(),
   openingStock: count.default(0),
   batchNumber: Joi.when(hasStock, { is: Joi.number().greater(0), then: text(50).required(), otherwise: optional(text(50)) }),
-  expiryDate: Joi.when(hasStock, { is: Joi.number().greater(0), then: date.required(), otherwise: optional(date) }),
+  expiryDate: Joi.when(hasStock, { is: Joi.number().greater(0), then: date.custom(rules.notPast).required(), otherwise: optional(date.custom(rules.notPast)) }),
   supplierId: id.required(),
   storageLocation: text(100).required(),
   reorderLevel: count.required(),
   dispensingRule: Joi.string().valid(...RULES).default("Unit"),
   packSize: Joi.when("dispensingRule", { is: "Pack", then: Joi.number().integer().min(2).required(), otherwise: optional(Joi.number().integer().min(2)) }),
-  purchasePrice: money.required(),
-  sellingPrice: money.required(),
-});
+  purchasePrice: money.min(0.01).required(),
+  sellingPrice: money.min(0.01).required(),
+}).custom((b, h) => (b.sellingPrice < b.purchasePrice ? h.message("sellingPrice can't be lower than purchasePrice.") : b));
 
 // Edit Medicine form: anything left out (null) keeps its current value.
 const updateSchema = Joi.object({
-  purchasePrice: optional(money),
-  sellingPrice: optional(money),
+  purchasePrice: optional(money.min(0.01)),
+  sellingPrice: optional(money.min(0.01)),
   supplierId: optional(id),
   reorderLevel: optional(count),
   dispensingRule: optional(Joi.string().valid(...RULES)),
   packSize: optional(Joi.number().integer().min(2)),
   storageLocation: optional(text(100)),
+}).custom((b, h) => {
+  if (Object.values(b).every((v) => v === null)) return h.message("Send at least one field to change.");
+  if (b.dispensingRule === "Pack" && !b.packSize) return h.message("packSize is required when dispensingRule is Pack.");
+  if (b.purchasePrice !== null && b.sellingPrice !== null && b.sellingPrice < b.purchasePrice) return h.message("sellingPrice can't be lower than purchasePrice.");
+  return b;
 });
 
 // Adjust Stock dialog. Only Correction may be negative/positive; a reason is required when stock goes down.
 const adjustSchema = Joi.object({
   batchId: id.required(),
   adjustmentType: Joi.string().valid(...ADJUSTMENT_TYPES).required(),
-  quantity: Joi.number().integer().invalid(0).required()
+  quantity: Joi.number().integer().min(-1000000).max(1000000).invalid(0).required()
     .when("adjustmentType", { not: "Correction", then: Joi.number().positive() }),
   reason: Joi.when("adjustmentType", {
     is: "Correction",
@@ -135,8 +142,8 @@ const activitySchema = Joi.object({
   module: text(50).default("Pharmacy"),
   tableName: optional(text(128)),
   recordId: optional(Joi.alternatives(Joi.number(), text(50)).custom(String)),
-  oldValue: optional(Joi.alternatives(Joi.object(), Joi.array(), Joi.string())),
-  newValue: optional(Joi.alternatives(Joi.object(), Joi.array(), Joi.string())),
+  oldValue: optional(Joi.alternatives(Joi.object(), Joi.array().max(100), Joi.string().max(1000))),
+  newValue: optional(Joi.alternatives(Joi.object(), Joi.array().max(100), Joi.string().max(1000))),
 });
 
 // LoggedInUserId is always the token's user, never the body.

@@ -2,11 +2,12 @@ const Joi = require("joi");
 const service = require("./accounts.service");
 const { success } = require("../../utils/response");
 const { asyncHandler } = require("../../middleware/error.middleware");
+const rules = require("../../utils/rules");
 
 const createAccountSchema = Joi.object({
-  username: Joi.string().trim().min(3).max(50).required(),
-  email: Joi.string().trim().email().max(150).required(),
-  password: Joi.string().min(6).max(128).required(),
+  username: rules.username.required(),
+  email: Joi.string().trim().lowercase().email().max(150).required(),
+  password: rules.strongPassword.required(), // login below keeps min 6 so older accounts can still sign in
 });
 
 const loginSchema = Joi.object({

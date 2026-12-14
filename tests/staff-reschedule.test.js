@@ -9,7 +9,7 @@ const tokens = {
   Patient: `Bearer ${signToken({ sub: 8, roleName: "Patient" })}`,
 };
 const URLS = { SuperAdmin: "/api/v1/superadmin/appointments", Admin: "/api/v1/admin/appointments" };
-const future = "2099-01-05T10:00";
+const future = `${new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10)}T10:00`; // a month ahead (booking is allowed up to 1 year)
 let calls, appt, slots, resched;
 beforeEach(() => {
   calls = [];
@@ -33,15 +33,15 @@ describe.each(["SuperAdmin", "Admin"])("PATCH %s /appointments/:id/reschedule", 
   it("runs sp_RescheduleAppointment as the signed-in user", async () => {
     const res = await go();
     expect(res.status).toBe(200);
-    expect(res.body.data).toEqual({ AppointmentId: 81, AppointmentDateTime: "2099-01-05T10:00:00", Status: "Rescheduled", Message: "Appointment rescheduled successfully." });
+    expect(res.body.data).toEqual({ AppointmentId: 81, AppointmentDateTime: `${future.slice(0, 10)}T10:00:00`, Status: "Rescheduled", Message: "Appointment rescheduled successfully." });
     const call = sequelize.query.mock.calls.at(-1);
     expect(call[0]).toContain("sp_RescheduleAppointment");
-    expect(call[1].replacements).toEqual({ loggedInUserId: role === "SuperAdmin" ? 1 : 2, appointmentId: 81, newAppointmentDateTime: "2099-01-05T10:00:00" });
+    expect(call[1].replacements).toEqual({ loggedInUserId: role === "SuperAdmin" ? 1 : 2, appointmentId: 81, newAppointmentDateTime: `${future.slice(0, 10)}T10:00:00` });
   });
   it("409 outside the doctor's slots or on a booked slot, 400 for the past, 422 for a bad format; the procedure is not called", async () => {
-    expect((await go(81, { newAppointmentDateTime: "2099-01-05T10:10" })).status).toBe(409);
-    expect((await go(81, { newAppointmentDateTime: "2099-01-05T10:15" })).body.message).toBe("This slot is already booked. Please pick another time.");
-    expect((await go(81, { newAppointmentDateTime: "2020-01-05T10:00" })).status).toBe(400);
+    expect((await go(81, { newAppointmentDateTime: `${future.slice(0, 10)}T10:10` })).status).toBe(409);
+    expect((await go(81, { newAppointmentDateTime: `${future.slice(0, 10)}T10:15` })).body.message).toBe("This slot is already booked. Please pick another time.");
+    expect((await go(81, { newAppointmentDateTime: "2020-01-05T10:00" })).status).toBe(422);
     expect((await go(81, { newAppointmentDateTime: "05-01-2099 10:00" })).status).toBe(422);
     expect(calls.some((c) => c.includes("sp_RescheduleAppointment"))).toBe(false);
   });
@@ -64,7 +64,7 @@ it("finds the doctor by name when the appointment row has no DoctorId, so a time
     if (sql.includes("GetSlots")) return [{ SlotTime: "09:00", SlotStatus: "Available" }];
     return [{ StatusCode: 200, Message: "ok" }];
   });
-  const res = await request(app).patch(`${URLS.SuperAdmin}/121/reschedule`).set("Authorization", tokens.SuperAdmin).send({ newAppointmentDateTime: "2099-01-06T15:30" });
+  const res = await request(app).patch(`${URLS.SuperAdmin}/121/reschedule`).set("Authorization", tokens.SuperAdmin).send({ newAppointmentDateTime: `${future.slice(0, 10)}T15:30` });
   expect(res.status).toBe(409);
   expect(sequelize.query.mock.calls.some(([sql]) => sql.includes("sp_RescheduleAppointment"))).toBe(false);
   expect(sequelize.query.mock.calls.find(([sql]) => sql.includes("GetSlots"))[1].replacements.doctorId).toBe(33);

@@ -51,4 +51,4 @@ async function getFile(userId, documentId) {
   return { absPath, fileName: FileName };
 }
 
-module.exports = { add, list, getOne, getFile };
+module.exports = { add, list, getOne, getFile, UPLOAD_ROOT };
