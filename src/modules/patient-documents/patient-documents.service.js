@@ -51,4 +51,13 @@ async function getFile(userId, documentId) {
   return { absPath, fileName: FileName };
 }
 
-module.exports = { add, list, getOne, getFile, UPLOAD_ROOT };
+// Deletes the database row, then the stored file. getOne first: it returns 404 if the document isn't this patient's.
+async function remove(userId, documentId) {
+  const { FilePath } = await getOne(userId, documentId);
+  const result = await first(runSp("EXEC dbo.sp_DeletePatientDocument @UserId = :userId, @DocumentId = :documentId", { userId, documentId }));
+  const absPath = path.resolve(UPLOAD_ROOT, FilePath || "");
+  if (absPath.startsWith(UPLOAD_ROOT + path.sep)) await fs.rm(absPath, { force: true });
+  return result;
+}
+
+module.exports = { add, list, getOne, getFile, remove, UPLOAD_ROOT };

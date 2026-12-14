@@ -23,5 +23,6 @@ router.post("/", parseUpload, validate(addSchema), controller.add);
 router.get("/", pageable, controller.list);
 router.get("/:id", byId, controller.getOne);
 router.get("/:id/download", byId, controller.download);
+router.delete("/:id", byId, controller.remove);
 
 module.exports = router;

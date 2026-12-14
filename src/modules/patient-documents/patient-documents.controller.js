@@ -52,4 +52,9 @@ const download = asyncHandler(async (req, res, next) => {
   });
 });
 
-module.exports = { add, list, getOne, download, schemas: { addSchema, idParamSchema } };
+const remove = asyncHandler(async (req, res) => {
+  const data = await service.remove(req.user.id, req.params.id);
+  return success(res, { data, message: data?.Message || "Document deleted." });
+});
+
+module.exports = { add, list, getOne, download, remove, schemas: { addSchema, idParamSchema } };
