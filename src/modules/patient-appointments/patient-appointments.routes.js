@@ -4,6 +4,7 @@ const controller = require("./patient-appointments.controller");
 const { requireTokenRole } = require("../../middleware/auth.middleware");
 const { pageable } = require("../../utils/paginate");
 const { validate } = require("../../middleware/validation.middleware");
+const { rateLimit } = require("../../middleware/rate-limit.middleware");
 
 const { bookSchema, landingBookSchema, idParamSchema, rescheduleSchema, doctorsQuerySchema, landingDoctorsQuerySchema } = controller.schemas;
 const slotIdSchemas = require("../doctor-availability/doctor-availability.controller").schemas;

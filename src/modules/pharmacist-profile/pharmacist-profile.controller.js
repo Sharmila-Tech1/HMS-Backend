@@ -4,14 +4,15 @@ const { listPage } = require("../../utils/paginate");
 const { success } = require("../../utils/response");
 const { asyncHandler } = require("../../middleware/error.middleware");
 const { createAccountSchema } = require("../accounts/accounts.controller").schemas;
+const rules = require("../../utils/rules");
 
 // Optional fields default to null because the procedures take every parameter.
 const optional = (schema) => schema.allow(null).default(null);
 
 // "HH:mm" 24-hour, same rule as doctor availability.
 const time = require("../doctor-availability/doctor-availability.controller").schemas.slotSchema.extract("startTime").optional();
-const name = { firstName: Joi.string().trim().max(75).required(), lastName: optional(Joi.string().trim().max(75)) }; // VARCHAR(75) in the procedures
-const phone = Joi.string().trim().max(20).required();
+const name = { firstName: rules.personName(75).required(), lastName: optional(rules.personName(75)) }; // VARCHAR(75) in the procedures
+const phone = rules.phone.required();
 const email = Joi.string().trim().lowercase().email().max(150);
 
 // Pharmacist's own profile: sp_Create/UpdatePharmacistProfile take no email.

@@ -1,0 +1,350 @@
+{
+  "info": {
+    "name": "CareSphere - Pharmacy Stock Alerts API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Stock Alerts APIs. Run \"Pharmacist login\" first (saves {{pharmacistToken}}). Every response is { success, message, data, meta? }. Errors: 401 no/expired token, 403 wrong role or inactive account, 404 not found, 409 conflict, 422 validation (errors[] lists each field), 400 other procedure rules. Each request has saved example responses."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://10.10.10.86:5000/api/v1"
+    },
+    {
+      "key": "pharmacistToken",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Pharmacist login",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/pharmacist-auth/login",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "pharmacist-auth",
+            "login"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"usernameOrEmail\": \"pharm1\",\n  \"password\": \"Pharm@123\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const t = pm.response.json().data?.token;",
+              "if (t) pm.collectionVariables.set('pharmacistToken', t);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get stock alerts",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{pharmacistToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/pharmacy-stock-alerts?type=ALL&search=&daysToExpiry=30",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "pharmacy-stock-alerts"
+          ],
+          "query": [
+            {
+              "key": "type",
+              "value": "ALL"
+            },
+            {
+              "key": "search",
+              "value": ""
+            },
+            {
+              "key": "daysToExpiry",
+              "value": "30"
+            }
+          ]
+        },
+        "description": "Stock Alerts page. One alert per medicine (its most urgent: OUT_OF_STOCK > EXPIRED > EXPIRING_SOON > LOW_STOCK) plus one per Pending Approval / Ordered PO. Group by Severity: Critical | Warning | Information. Reviewed = already marked reviewed (show it greyed, at the bottom). CanCreatePO = show the reorder / Create PO button. type: ALL (default) | OUT_OF_STOCK | EXPIRED | EXPIRING_SOON | LOW_STOCK | PURCHASE_ORDER. search matches medicine / generic name, batch numbers, PO number, supplier. daysToExpiry (0-3650, default 30) = how far ahead counts as expiring soon. meta has the counts for the header and each group."
+      },
+      "response": [
+        {
+          "name": "200 OK",
+          "originalRequest": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pharmacistToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy-stock-alerts?type=ALL&search=&daysToExpiry=30",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy-stock-alerts"
+              ],
+              "query": [
+                {
+                  "key": "type",
+                  "value": "ALL"
+                },
+                {
+                  "key": "search",
+                  "value": ""
+                },
+                {
+                  "key": "daysToExpiry",
+                  "value": "30"
+                }
+              ]
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"success\": true,\n  \"message\": \"5 active alert(s).\",\n  \"data\": [\n    {\n      \"AlertType\": \"OUT_OF_STOCK\",\n      \"Severity\": \"Critical\",\n      \"MedicineId\": 3,\n      \"MedicineName\": \"Azithromycin 500mg\",\n      \"GenericName\": \"Azithromycin\",\n      \"Strength\": \"500mg\",\n      \"DosageForm\": \"Tablet\",\n      \"Unit\": \"Tablet\",\n      \"CategoryId\": 3,\n      \"CategoryName\": \"Antibiotic\",\n      \"AvailableQuantity\": 0,\n      \"ReorderLevel\": 50,\n      \"BatchNumber\": null,\n      \"BatchQuantity\": null,\n      \"ExpiryDate\": null,\n      \"DaysToExpiry\": null,\n      \"ExpiredBatchNumbers\": null,\n      \"ExpiredQuantity\": 0,\n      \"PurchaseOrderId\": null,\n      \"PurchaseOrderNumber\": null,\n      \"PurchaseOrderStatus\": null,\n      \"SupplierName\": null,\n      \"ItemCount\": null,\n      \"CanCreatePO\": true,\n      \"Reviewed\": false,\n      \"AlertMessage\": \"Out of stock. Reorder level: 50.\"\n    },\n    {\n      \"AlertType\": \"EXPIRED\",\n      \"Severity\": \"Critical\",\n      \"MedicineId\": 6,\n      \"MedicineName\": \"Cetirizine 10mg\",\n      \"GenericName\": \"Cetirizine\",\n      \"Strength\": \"10mg\",\n      \"DosageForm\": \"Tablet\",\n      \"Unit\": \"Tablet\",\n      \"CategoryId\": 4,\n      \"CategoryName\": \"Antihistamine\",\n      \"AvailableQuantity\": 300,\n      \"ReorderLevel\": 100,\n      \"BatchNumber\": null,\n      \"BatchQuantity\": null,\n      \"ExpiryDate\": null,\n      \"DaysToExpiry\": null,\n      \"ExpiredBatchNumbers\": \"CTZ-2609 (Qty: 50)\",\n      \"ExpiredQuantity\": 50,\n      \"PurchaseOrderId\": null,\n      \"PurchaseOrderNumber\": null,\n      \"PurchaseOrderStatus\": null,\n      \"SupplierName\": null,\n      \"ItemCount\": null,\n      \"CanCreatePO\": false,\n      \"Reviewed\": true,\n      \"AlertMessage\": \"Expired stock available. Expired quantity: 50.\"\n    },\n    {\n      \"AlertType\": \"EXPIRING_SOON\",\n      \"Severity\": \"Warning\",\n      \"MedicineId\": 2,\n      \"MedicineName\": \"Amoxicillin 250mg\",\n      \"GenericName\": \"Amoxicillin\",\n      \"Strength\": \"250mg\",\n      \"DosageForm\": \"Capsule\",\n      \"Unit\": \"Capsule\",\n      \"CategoryId\": 3,\n      \"CategoryName\": \"Antibiotic\",\n      \"AvailableQuantity\": 80,\n      \"ReorderLevel\": 100,\n      \"BatchNumber\": \"AMX-2611\",\n      \"BatchQuantity\": 30,\n      \"ExpiryDate\": \"2026-11-20T00:00:00.000Z\",\n      \"DaysToExpiry\": 7,\n      \"ExpiredBatchNumbers\": null,\n      \"ExpiredQuantity\": 0,\n      \"PurchaseOrderId\": null,\n      \"PurchaseOrderNumber\": null,\n      \"PurchaseOrderStatus\": null,\n      \"SupplierName\": null,\n      \"ItemCount\": null,\n      \"CanCreatePO\": true,\n      \"Reviewed\": false,\n      \"AlertMessage\": \"Batch AMX-2611 expires in 7 day(s). Also below reorder level (80/100).\"\n    },\n    {\n      \"AlertType\": \"LOW_STOCK\",\n      \"Severity\": \"Warning\",\n      \"MedicineId\": 5,\n      \"MedicineName\": \"Paracetamol 500mg\",\n      \"GenericName\": \"Paracetamol\",\n      \"Strength\": \"500mg\",\n      \"DosageForm\": \"Tablet\",\n      \"Unit\": \"Tablet\",\n      \"CategoryId\": 1,\n      \"CategoryName\": \"Analgesic\",\n      \"AvailableQuantity\": 120,\n      \"ReorderLevel\": 200,\n      \"BatchNumber\": null,\n      \"BatchQuantity\": null,\n      \"ExpiryDate\": null,\n      \"DaysToExpiry\": null,\n      \"ExpiredBatchNumbers\": null,\n      \"ExpiredQuantity\": 0,\n      \"PurchaseOrderId\": null,\n      \"PurchaseOrderNumber\": null,\n      \"PurchaseOrderStatus\": null,\n      \"SupplierName\": null,\n      \"ItemCount\": null,\n      \"CanCreatePO\": true,\n      \"Reviewed\": false,\n      \"AlertMessage\": \"Low stock. Available: 120; reorder level: 200.\"\n    },\n    {\n      \"AlertType\": \"PURCHASE_ORDER\",\n      \"Severity\": \"Information\",\n      \"MedicineId\": null,\n      \"MedicineName\": null,\n      \"GenericName\": null,\n      \"Strength\": null,\n      \"DosageForm\": null,\n      \"Unit\": null,\n      \"CategoryId\": null,\n      \"CategoryName\": null,\n      \"AvailableQuantity\": null,\n      \"ReorderLevel\": null,\n      \"BatchNumber\": null,\n      \"BatchQuantity\": null,\n      \"ExpiryDate\": null,\n      \"DaysToExpiry\": null,\n      \"ExpiredBatchNumbers\": null,\n      \"ExpiredQuantity\": null,\n      \"PurchaseOrderId\": 2,\n      \"PurchaseOrderNumber\": \"PO-1002\",\n      \"PurchaseOrderStatus\": \"Ordered\",\n      \"SupplierName\": \"Cipla Ltd.\",\n      \"ItemCount\": 2,\n      \"CanCreatePO\": false,\n      \"Reviewed\": false,\n      \"AlertMessage\": \"PO-1002 is Ordered. Supplier: Cipla Ltd.; Items: 2.\"\n    }\n  ],\n  \"meta\": {\n    \"total\": 5,\n    \"critical\": 2,\n    \"warning\": 2,\n    \"information\": 1,\n    \"reviewed\": 1\n  }\n}"
+        },
+        {
+          "name": "422 Invalid type",
+          "originalRequest": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pharmacistToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy-stock-alerts?type=URGENT",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy-stock-alerts"
+              ],
+              "query": [
+                {
+                  "key": "type",
+                  "value": "URGENT"
+                }
+              ]
+            }
+          },
+          "status": "Unprocessable Entity",
+          "code": 422,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"success\": false,\n  \"message\": \"Validation failed.\",\n  \"errors\": [\n    {\n      \"field\": \"type\",\n      \"message\": \"type must be one of: ALL, OUT_OF_STOCK, EXPIRED, EXPIRING_SOON, LOW_STOCK, PURCHASE_ORDER.\"\n    }\n  ]\n}"
+        }
+      ]
+    },
+    {
+      "name": "Mark alert reviewed / undo",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{pharmacistToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/pharmacy-stock-alerts/review",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "pharmacy-stock-alerts",
+            "review"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"alertType\": \"LOW_STOCK\",\n  \"medicineId\": 5,\n  \"reviewed\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "description": "\"Mark Reviewed\" sends reviewed: true; its \"Undo\" sends the same alert with reviewed: false. alertType = the alert's AlertType. Send medicineId for medicine alerts, or purchaseOrderId for PURCHASE_ORDER alerts (never both). Repeating the same call is harmless and returns \"already marked as reviewed\" / \"already unreviewed\"."
+      },
+      "response": [
+        {
+          "name": "200 OK",
+          "originalRequest": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pharmacistToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy-stock-alerts/review",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy-stock-alerts",
+                "review"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"alertType\": \"LOW_STOCK\",\n  \"medicineId\": 5,\n  \"reviewed\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"success\": true,\n  \"message\": \"Stock alert marked as reviewed.\",\n  \"data\": {\n    \"Status\": true,\n    \"ReviewStatus\": \"Reviewed\",\n    \"RowsAffected\": 1,\n    \"AlertType\": \"LOW_STOCK\",\n    \"MedicineId\": 5,\n    \"PurchaseOrderId\": null,\n    \"Message\": \"Stock alert marked as reviewed.\"\n  }\n}"
+        },
+        {
+          "name": "200 Undo (purchase order alert)",
+          "originalRequest": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pharmacistToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy-stock-alerts/review",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy-stock-alerts",
+                "review"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"alertType\": \"PURCHASE_ORDER\",\n  \"purchaseOrderId\": 2,\n  \"reviewed\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"success\": true,\n  \"message\": \"Stock alert review has been undone.\",\n  \"data\": {\n    \"Status\": true,\n    \"ReviewStatus\": \"Unreviewed\",\n    \"RowsAffected\": 1,\n    \"AlertType\": \"PURCHASE_ORDER\",\n    \"MedicineId\": null,\n    \"PurchaseOrderId\": 2,\n    \"Message\": \"Stock alert review has been undone.\"\n  }\n}"
+        },
+        {
+          "name": "422 Wrong id for the alert type",
+          "originalRequest": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pharmacistToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy-stock-alerts/review",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy-stock-alerts",
+                "review"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"alertType\": \"PURCHASE_ORDER\",\n  \"medicineId\": 5,\n  \"reviewed\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "status": "Unprocessable Entity",
+          "code": 422,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"success\": false,\n  \"message\": \"Validation failed.\",\n  \"errors\": [\n    {\n      \"field\": \"medicineId\",\n      \"message\": \"\\\"medicineId\\\" is not allowed\"\n    },\n    {\n      \"field\": \"purchaseOrderId\",\n      \"message\": \"\\\"purchaseOrderId\\\" is required\"\n    }\n  ]\n}"
+        }
+      ]
+    }
+  ]
+}

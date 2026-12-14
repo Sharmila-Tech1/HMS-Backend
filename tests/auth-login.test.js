@@ -18,7 +18,7 @@ describe("POST /auth/login (SuperAdmin and Admin only)", () => {
   it.each(["Doctor", "Pharmacist", "Patient"])("refuses a %s: 403, no token (they use their own module login)", async (role) => {
     dbReturns(account(role));
     const res = await login("login");
-    expect(res.status).toBe(200); // outcome is data.StatusCode, like every login
+    expect(res.status).toBe(403); expect(res.body.success).toBe(false);
     expect(res.body.data).toMatchObject({ StatusCode: 403, RoleName: role, Message: "This login is for SuperAdmin and Admin accounts only. Use your own module's login." });
     expect(res.body.data).not.toHaveProperty("token");
   });
@@ -57,7 +57,7 @@ describe("POST /auth/login (SuperAdmin and Admin only)", () => {
   ])("%s -> its data.StatusCode, no token", async (_, rows, body, code) => {
     dbReturns(...rows());
     const res = await login("login", { usernameOrEmail: "ravi", password: "Secret@123", ...body });
-    expect(res.status).toBe(200); // same contract as the other logins: the outcome is data.StatusCode
+    expect(res.status).toBe(code); expect(res.body.success).toBe(false);
     expect(res.body.data.StatusCode).toBe(code);
     expect(res.body.data).not.toHaveProperty("token");
   });
@@ -70,20 +70,5 @@ describe("POST /auth/login (SuperAdmin and Admin only)", () => {
   it("validates the body", async () => {
     expect((await login("login", { password: "Secret@123" })).status).toBe(422);
     expect((await login("login", { usernameOrEmail: "ravi", password: "123" })).status).toBe(422);
-  });
-});
-
-describe("role-specific logins still work as before", () => {
-  it("admin-login accepts an Admin and refuses a SuperAdmin", async () => {
-    dbReturns(account("Admin"));
-    expect((await login("admin-login")).body.data).toMatchObject({ StatusCode: 200, RoleName: "Admin" });
-    jest.restoreAllMocks();
-    dbReturns(account("SuperAdmin"));
-    expect((await login("admin-login")).body.data).toMatchObject({ StatusCode: 403, Message: "This account is not a Admin account." });
-  });
-
-  it("superadmin-login picks the SuperAdmin role of a two-role user", async () => {
-    dbReturns(account("Admin"), account("SuperAdmin"));
-    expect((await login("superadmin-login")).body.data).toMatchObject({ StatusCode: 200, RoleName: "SuperAdmin" });
   });
 });

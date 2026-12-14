@@ -1,0 +1,900 @@
+{
+  "info": {
+    "name": "CareSphere - Pharmacy Purchase Orders API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Purchase Orders + Goods Received APIs. Run \"Pharmacist login\" first (saves {{pharmacistToken}}). Every response is { success, message, data, meta? }. Errors: 401 no/expired token, 403 wrong role or inactive account, 404 not found, 409 conflict, 422 validation (errors[] lists each field), 400 other procedure rules. Each request has saved example responses."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://10.10.10.86:5000/api/v1"
+    },
+    {
+      "key": "pharmacistToken",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Pharmacist login",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/pharmacist-auth/login",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "pharmacist-auth",
+            "login"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"usernameOrEmail\": \"pharm1\",\n  \"password\": \"Pharm@123\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const t = pm.response.json().data?.token;",
+              "if (t) pm.collectionVariables.set('pharmacistToken', t);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "List purchase orders",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{pharmacistToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/pharmacy-purchase-orders?search=&status=&receivableOnly=false&supplierId=&pageNumber=1&pageSize=25",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "pharmacy-purchase-orders"
+          ],
+          "query": [
+            {
+              "key": "search",
+              "value": ""
+            },
+            {
+              "key": "status",
+              "value": ""
+            },
+            {
+              "key": "receivableOnly",
+              "value": "false"
+            },
+            {
+              "key": "supplierId",
+              "value": ""
+            },
+            {
+              "key": "pageNumber",
+              "value": "1"
+            },
+            {
+              "key": "pageSize",
+              "value": "25"
+            }
+          ]
+        },
+        "description": "Purchase Orders table, newest first. search matches PO number or supplier name. status: Pending Approval | Approved | Ordered | Partially Received | Received | Cancelled. supplierId filters to one supplier. receivableOnly=true returns only Ordered + Partially Received (use it on the Goods Received page). Paging is opt-in: send pageNumber + pageSize to page the list. With no pageSize (or pageSize=0) every matching row is returned, which is what the Goods Received queue and the supplier drawer need. meta.totalRows = rows matching the filters (use it for the pager), meta.totalOrders = all POs ignoring filters (null when the filtered list is empty)."
+      },
+      "response": [
+        {
+          "name": "200 OK",
+          "originalRequest": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pharmacistToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy-purchase-orders?search=&status=&receivableOnly=false&supplierId=&pageNumber=1&pageSize=25",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy-purchase-orders"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": ""
+                },
+                {
+                  "key": "status",
+                  "value": ""
+                },
+                {
+                  "key": "receivableOnly",
+                  "value": "false"
+                },
+                {
+                  "key": "supplierId",
+                  "value": ""
+                },
+                {
+                  "key": "pageNumber",
+                  "value": "1"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "25"
+                }
+              ]
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"success\": true,\n  \"message\": \"2 purchase order(s) found.\",\n  \"data\": [\n    {\n      \"PurchaseOrderId\": 3,\n      \"PoNumber\": \"PO-1003\",\n      \"SupplierId\": 2,\n      \"SupplierName\": \"Cipla Ltd.\",\n      \"OrderDate\": \"2026-10-28T00:00:00.000Z\",\n      \"ExpectedDelivery\": \"2026-11-05T00:00:00.000Z\",\n      \"ItemCount\": 2,\n      \"TotalAmount\": 3640,\n      \"Status\": \"Pending Approval\"\n    },\n    {\n      \"PurchaseOrderId\": 1,\n      \"PoNumber\": \"PO-1001\",\n      \"SupplierId\": 2,\n      \"SupplierName\": \"Cipla Ltd.\",\n      \"OrderDate\": \"2026-10-20T00:00:00.000Z\",\n      \"ExpectedDelivery\": \"2026-10-30T00:00:00.000Z\",\n      \"ItemCount\": 1,\n      \"TotalAmount\": 2800,\n      \"Status\": \"Partially Received\"\n    }\n  ],\n  \"meta\": {\n    \"pageNumber\": 1,\n    \"pageSize\": 25,\n    \"count\": 2,\n    \"totalRows\": 2,\n    \"totalOrders\": 6\n  }\n}"
+        }
+      ]
+    },
+    {
+      "name": "Get medicines for a new PO",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{pharmacistToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/pharmacy-purchase-orders/medicines",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "pharmacy-purchase-orders",
+            "medicines"
+          ]
+        },
+        "description": "Medicine picker in Create Purchase Order: each active medicine with its usual supplier, last buying price (prefill unitCost), available stock, quantity already on order, and a suggested quantity."
+      },
+      "response": [
+        {
+          "name": "200 OK",
+          "originalRequest": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pharmacistToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy-purchase-orders/medicines",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy-purchase-orders",
+                "medicines"
+              ]
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"success\": true,\n  \"message\": \"2 medicine(s) found.\",\n  \"data\": [\n    {\n      \"MedicineId\": 1,\n      \"MedicineName\": \"Augmentin 625\",\n      \"Unit\": \"Tablet\",\n      \"SupplierId\": 2,\n      \"SupplierName\": \"Cipla Ltd.\",\n      \"PurchasePrice\": 14,\n      \"AvailableStock\": 40,\n      \"ReorderLevel\": 200,\n      \"OnOrderQty\": 80,\n      \"SuggestedQty\": 200\n    },\n    {\n      \"MedicineId\": 2,\n      \"MedicineName\": \"Pan 40\",\n      \"Unit\": \"Tablet\",\n      \"SupplierId\": 4,\n      \"SupplierName\": \"Sun Pharma\",\n      \"PurchasePrice\": 8.4,\n      \"AvailableStock\": 520,\n      \"ReorderLevel\": 100,\n      \"OnOrderQty\": 0,\n      \"SuggestedQty\": 100\n    }\n  ]\n}"
+        }
+      ]
+    },
+    {
+      "name": "Get recent receipts",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{pharmacistToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/pharmacy-purchase-orders/recent-receipts?top=8",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "pharmacy-purchase-orders",
+            "recent-receipts"
+          ],
+          "query": [
+            {
+              "key": "top",
+              "value": "8"
+            }
+          ]
+        },
+        "description": "Recent goods receipts list on the Goods Received page. top: 1-100, default 8."
+      },
+      "response": [
+        {
+          "name": "200 OK",
+          "originalRequest": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pharmacistToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy-purchase-orders/recent-receipts?top=8",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy-purchase-orders",
+                "recent-receipts"
+              ],
+              "query": [
+                {
+                  "key": "top",
+                  "value": "8"
+                }
+              ]
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"success\": true,\n  \"message\": \"2 receipt(s) found.\",\n  \"data\": [\n    {\n      \"RowId\": 41,\n      \"MedicineName\": \"Augmentin 625\",\n      \"Message\": \"Received 120 items against PO-1001\",\n      \"CreatedAt\": \"2026-10-29T06:10:00.000Z\"\n    },\n    {\n      \"RowId\": 37,\n      \"MedicineName\": \"Pan 40\",\n      \"Message\": \"Received 100 items against PO-0998\",\n      \"CreatedAt\": \"2026-10-27T11:42:00.000Z\"\n    }\n  ]\n}"
+        }
+      ]
+    },
+    {
+      "name": "Create purchase order",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{pharmacistToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/pharmacy-purchase-orders",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "pharmacy-purchase-orders"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"supplierId\": 2,\n  \"expectedDelivery\": \"2026-11-05\",\n  \"priority\": \"Urgent\",\n  \"notes\": \"Monthly restock\",\n  \"items\": [\n    {\n      \"medicineId\": 1,\n      \"quantity\": 200,\n      \"unitCost\": 14\n    },\n    {\n      \"medicineId\": 2,\n      \"quantity\": 100,\n      \"unitCost\": 8.4\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "description": "Create Purchase Order form. Required: supplierId, items (at least one; each medicineId once, quantity >= 1, unitCost > 0). expectedDelivery is optional (YYYY-MM-DD) - leave it out or send null for \"not decided yet\"; if sent it must be today or later. priority: Normal | Urgent | Low (default Normal). notes optional. New orders start as Pending Approval."
+      },
+      "response": [
+        {
+          "name": "201 Created",
+          "originalRequest": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pharmacistToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy-purchase-orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy-purchase-orders"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"supplierId\": 2,\n  \"expectedDelivery\": \"2026-11-05\",\n  \"priority\": \"Urgent\",\n  \"notes\": \"Monthly restock\",\n  \"items\": [\n    {\n      \"medicineId\": 1,\n      \"quantity\": 200,\n      \"unitCost\": 14\n    },\n    {\n      \"medicineId\": 2,\n      \"quantity\": 100,\n      \"unitCost\": 8.4\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "status": "Created",
+          "code": 201,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"success\": true,\n  \"message\": \"Purchase order PO-1003 created.\",\n  \"data\": {\n    \"success\": true,\n    \"message\": \"Purchase order PO-1003 created.\",\n    \"PurchaseOrderId\": 3,\n    \"PoNumber\": \"PO-1003\"\n  }\n}"
+        },
+        {
+          "name": "201 No expected delivery",
+          "originalRequest": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pharmacistToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy-purchase-orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy-purchase-orders"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"supplierId\": 2,\n  \"items\": [\n    {\n      \"medicineId\": 1,\n      \"quantity\": 200,\n      \"unitCost\": 14\n    },\n    {\n      \"medicineId\": 2,\n      \"quantity\": 100,\n      \"unitCost\": 8.4\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "status": "Created",
+          "code": 201,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"success\": true,\n  \"message\": \"Purchase order PO-1004 created.\",\n  \"data\": {\n    \"success\": true,\n    \"message\": \"Purchase order PO-1004 created.\",\n    \"PurchaseOrderId\": 4,\n    \"PoNumber\": \"PO-1004\"\n  }\n}"
+        },
+        {
+          "name": "422 Same medicine twice",
+          "originalRequest": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pharmacistToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy-purchase-orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy-purchase-orders"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"supplierId\": 2,\n  \"expectedDelivery\": \"2026-11-05\",\n  \"priority\": \"Urgent\",\n  \"notes\": \"Monthly restock\",\n  \"items\": [\n    {\n      \"medicineId\": 1,\n      \"quantity\": 200,\n      \"unitCost\": 14\n    },\n    {\n      \"medicineId\": 1,\n      \"quantity\": 50,\n      \"unitCost\": 14\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "status": "Unprocessable Entity",
+          "code": 422,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"success\": false,\n  \"message\": \"Validation failed.\",\n  \"errors\": [\n    {\n      \"field\": \"items.1\",\n      \"message\": \"A medicine can appear only once per purchase order.\"\n    }\n  ]\n}"
+        },
+        {
+          "name": "400 Past delivery date",
+          "originalRequest": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pharmacistToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy-purchase-orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy-purchase-orders"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"supplierId\": 2,\n  \"expectedDelivery\": \"2026-10-01\",\n  \"priority\": \"Urgent\",\n  \"notes\": \"Monthly restock\",\n  \"items\": [\n    {\n      \"medicineId\": 1,\n      \"quantity\": 200,\n      \"unitCost\": 14\n    },\n    {\n      \"medicineId\": 2,\n      \"quantity\": 100,\n      \"unitCost\": 8.4\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "status": "Bad Request",
+          "code": 400,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"success\": false,\n  \"message\": \"ExpectedDelivery must be today or later.\"\n}"
+        }
+      ]
+    },
+    {
+      "name": "Get purchase order by id",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{pharmacistToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/pharmacy-purchase-orders/1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "pharmacy-purchase-orders",
+            "1"
+          ]
+        },
+        "description": "PO details drawer and the Goods Received form. items[] has OrderedQty, ReceivedQty and DueQty (still to receive); send PurchaseOrderItemId back when receiving."
+      },
+      "response": [
+        {
+          "name": "200 OK",
+          "originalRequest": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pharmacistToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy-purchase-orders/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy-purchase-orders",
+                "1"
+              ]
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"success\": true,\n  \"message\": \"OK\",\n  \"data\": {\n    \"PurchaseOrderId\": 1,\n    \"PoNumber\": \"PO-1001\",\n    \"SupplierId\": 2,\n    \"SupplierName\": \"Cipla Ltd.\",\n    \"Status\": \"Partially Received\",\n    \"Priority\": \"Normal\",\n    \"OrderDate\": \"2026-10-20T00:00:00.000Z\",\n    \"ExpectedDelivery\": \"2026-10-30T00:00:00.000Z\",\n    \"Notes\": \"Monthly restock\",\n    \"TotalAmount\": 3640,\n    \"items\": [\n      {\n        \"PurchaseOrderItemId\": 7,\n        \"MedicineId\": 1,\n        \"MedicineName\": \"Augmentin 625\",\n        \"Unit\": \"Tablet\",\n        \"OrderedQty\": 200,\n        \"ReceivedQty\": 80,\n        \"DueQty\": 120,\n        \"UnitCost\": 14,\n        \"Subtotal\": 2800\n      },\n      {\n        \"PurchaseOrderItemId\": 8,\n        \"MedicineId\": 2,\n        \"MedicineName\": \"Pan 40\",\n        \"Unit\": \"Tablet\",\n        \"OrderedQty\": 100,\n        \"ReceivedQty\": 0,\n        \"DueQty\": 100,\n        \"UnitCost\": 8.4,\n        \"Subtotal\": 840\n      }\n    ]\n  }\n}"
+        },
+        {
+          "name": "404 Not found",
+          "originalRequest": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pharmacistToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy-purchase-orders/999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy-purchase-orders",
+                "999"
+              ]
+            }
+          },
+          "status": "Not Found",
+          "code": 404,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"success\": false,\n  \"message\": \"Purchase order not found.\"\n}"
+        }
+      ]
+    },
+    {
+      "name": "Update purchase order status",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{pharmacistToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/pharmacy-purchase-orders/3/status",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "pharmacy-purchase-orders",
+            "3",
+            "status"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"Approved\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "description": "Approve / Mark as ordered / Cancel buttons. status: Approved (from Pending Approval) | Ordered (from Pending Approval or Approved) | Cancelled (any time before Received). Pending Approval -> Ordered is allowed in one request, so the page's \"Approve & order\" button needs only one call. Partially Received and Received are set by Receive goods, never here."
+      },
+      "response": [
+        {
+          "name": "200 OK",
+          "originalRequest": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pharmacistToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy-purchase-orders/3/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy-purchase-orders",
+                "3",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Approved\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"success\": true,\n  \"message\": \"PO-1003 marked as Approved.\",\n  \"data\": {\n    \"success\": true,\n    \"message\": \"PO-1003 marked as Approved.\",\n    \"NewStatus\": \"Approved\"\n  }\n}"
+        },
+        {
+          "name": "409 Invalid status change",
+          "originalRequest": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pharmacistToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy-purchase-orders/1/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy-purchase-orders",
+                "1",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Approved\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "status": "Conflict",
+          "code": 409,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"success\": false,\n  \"message\": \"Cannot change status from Ordered to Approved.\"\n}"
+        }
+      ]
+    },
+    {
+      "name": "Receive goods",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{pharmacistToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/pharmacy-purchase-orders/1/receive",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "pharmacy-purchase-orders",
+            "1",
+            "receive"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"lines\": [\n    {\n      \"purchaseOrderItemId\": 7,\n      \"quantity\": 120,\n      \"batchNumber\": \"AUG-2611\",\n      \"expiryDate\": \"2027-12-31\",\n      \"purchasePrice\": 14\n    },\n    {\n      \"purchaseOrderItemId\": 8,\n      \"quantity\": 0\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "description": "Goods Received form: one line per PO item. quantity 0 = not arrived yet (send just purchaseOrderItemId + quantity). A line with quantity > 0 needs batchNumber (new, unique), expiryDate (YYYY-MM-DD, after today) and purchasePrice > 0, and quantity can't be more than DueQty. Creates the batches and stock; NewStatus is Partially Received or Received."
+      },
+      "response": [
+        {
+          "name": "200 OK",
+          "originalRequest": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pharmacistToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy-purchase-orders/1/receive",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy-purchase-orders",
+                "1",
+                "receive"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lines\": [\n    {\n      \"purchaseOrderItemId\": 7,\n      \"quantity\": 120,\n      \"batchNumber\": \"AUG-2611\",\n      \"expiryDate\": \"2027-12-31\",\n      \"purchasePrice\": 14\n    },\n    {\n      \"purchaseOrderItemId\": 8,\n      \"quantity\": 0\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"success\": true,\n  \"message\": \"Goods received against PO-1001 - 1 item added to stock\",\n  \"data\": {\n    \"success\": true,\n    \"message\": \"Goods received against PO-1001 - 1 item added to stock\",\n    \"NewStatus\": \"Received\"\n  }\n}"
+        },
+        {
+          "name": "422 Missing batch details",
+          "originalRequest": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pharmacistToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy-purchase-orders/1/receive",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy-purchase-orders",
+                "1",
+                "receive"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lines\": [\n    {\n      \"purchaseOrderItemId\": 7,\n      \"quantity\": 120\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "status": "Unprocessable Entity",
+          "code": 422,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"success\": false,\n  \"message\": \"Validation failed.\",\n  \"errors\": [\n    {\n      \"field\": \"lines.0.batchNumber\",\n      \"message\": \"\\\"lines[0].batchNumber\\\" is required\"\n    },\n    {\n      \"field\": \"lines.0.expiryDate\",\n      \"message\": \"\\\"lines[0].expiryDate\\\" is required\"\n    },\n    {\n      \"field\": \"lines.0.purchasePrice\",\n      \"message\": \"\\\"lines[0].purchasePrice\\\" is required\"\n    }\n  ]\n}"
+        },
+        {
+          "name": "409 Batch already exists",
+          "originalRequest": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pharmacistToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy-purchase-orders/1/receive",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy-purchase-orders",
+                "1",
+                "receive"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lines\": [\n    {\n      \"purchaseOrderItemId\": 7,\n      \"quantity\": 120,\n      \"batchNumber\": \"AUG-2611\",\n      \"expiryDate\": \"2027-12-31\",\n      \"purchasePrice\": 14\n    },\n    {\n      \"purchaseOrderItemId\": 8,\n      \"quantity\": 0\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "status": "Conflict",
+          "code": 409,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"success\": false,\n  \"message\": \"One or more batch numbers already exist.\"\n}"
+        }
+      ]
+    }
+  ]
+}

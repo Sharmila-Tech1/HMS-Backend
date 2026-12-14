@@ -99,14 +99,14 @@ async function reschedule(userId, appointmentId, newAppointmentDateTime) {
   return { AppointmentId: Number(appointmentId), AppointmentDateTime: newAppointmentDateTime, Status: "Rescheduled", Message: message };
 }
 
-// Public landing-page list: only id, name and department of active doctors, newest first (usp_Doctor_GetPublicDoctors, no login needed).
+// Public landing-page list: id, name, department and consultation fee of active doctors, newest first (usp_Doctor_GetPublicDoctors, no login needed).
 async function landingDoctors(departmentId) {
   const rows = await doctorProfiles.byDepartment(null, departmentId);
   return rows
     .map((r) => {
       const v = doctorProfiles.patientView(r);
       const name = r.fullName ?? r.DoctorName ?? [v.FirstName, v.LastName].filter(Boolean).join(" ");
-      return { DoctorId: Number(v.DoctorId), DoctorName: String(name).trim(), DepartmentId: v.DepartmentId ?? null, DepartmentName: v.DepartmentName };
+      return { DoctorId: Number(v.DoctorId), DoctorName: String(name).trim(), DepartmentId: v.DepartmentId ?? null, DepartmentName: v.DepartmentName, ConsultationFee: v.ConsultationFee ?? null };
     })
     .sort((a, b) => b.DoctorId - a.DoctorId);
 }

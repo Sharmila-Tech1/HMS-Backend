@@ -3,7 +3,7 @@ const controller = require("./prescriptions.controller");
 const { requireTokenRole } = require("../../middleware/auth.middleware");
 const { validate } = require("../../middleware/validation.middleware");
 
-const { createSchema, updateSchema, idParamSchema, reasonSchema, listSchema, presetsSchema, medicinesSchema, patientListSchema } = controller.schemas;
+const { createSchema, updateSchema, idParamSchema, reasonSchema, listSchema, presetsSchema, medicinesSchema, patientListSchema, patientIdParamSchema } = controller.schemas;
 const byId = validate(idParamSchema, { source: "params" });
 const query = (schema) => validate(schema, { source: "query" });
 
@@ -16,6 +16,7 @@ doctorRouter.get("/", query(listSchema), controller.list);
 doctorRouter.get("/options", controller.options);
 doctorRouter.get("/presets", query(presetsSchema), controller.presets);
 doctorRouter.get("/medicines", query(medicinesSchema), controller.searchMedicines);
+doctorRouter.get("/patients/:patientId/history", validate(patientIdParamSchema, { source: "params" }), query(patientListSchema), controller.patientHistory);
 doctorRouter.get("/:id", byId, controller.getOne);
 doctorRouter.put("/:id", byId, validate(updateSchema), controller.update);
 doctorRouter.post("/:id/cancel", byId, validate(reasonSchema), controller.cancel);

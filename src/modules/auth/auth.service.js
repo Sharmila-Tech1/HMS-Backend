@@ -14,7 +14,7 @@ const { signToken } = require("../../utils/jwt");
  * FK). Remodeling every table for one endpoint isn't worth it, so this
  * queries the real columns directly instead of going through User/Role.
  */
-// expectedRole: one role, or a list of roles that may use this login (POST /auth/login = SuperAdmin or Admin only).
+// expectedRole: one role, or a list of roles that may use this login (POST /auth/login = SuperAdmin or Admin only, never Doctor, Pharmacist or Patient).
 async function loginByRole(usernameOrEmail, password, expectedRole = null) {
   const allowed = [].concat(expectedRole || []);
   const value = String(usernameOrEmail || "").trim();
@@ -66,19 +66,9 @@ async function loginByRole(usernameOrEmail, password, expectedRole = null) {
   };
 }
 
-/** Superadmin module login — only authenticates accounts whose role is SuperAdmin. */
-async function loginWithUsernameOrEmail(usernameOrEmail, password) {
-  return loginByRole(usernameOrEmail, password, "SuperAdmin");
-}
-
-/** Admin module login — only authenticates accounts whose role is Admin. */
-async function loginAsAdmin(usernameOrEmail, password) {
-  return loginByRole(usernameOrEmail, password, "Admin");
-}
-
-/** POST /auth/login: SuperAdmin and Admin only (no role picker). Doctors, pharmacists and patients use their own /…-auth/login. */
-async function loginAnyRole(usernameOrEmail, password) {
+/** POST /auth/login: SuperAdmin and Admin only (not a login for every role). Doctors, pharmacists and patients use their own /…-auth/login. */
+async function loginAdminOrSuperAdmin(usernameOrEmail, password) {
   return loginByRole(usernameOrEmail, password, ["SuperAdmin", "Admin"]);
 }
 
-module.exports = { loginWithUsernameOrEmail, loginAsAdmin, loginAnyRole };
+module.exports = { loginAdminOrSuperAdmin };

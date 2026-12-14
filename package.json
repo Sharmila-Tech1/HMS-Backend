@@ -8,6 +8,7 @@
     "dev": "nodemon src/server.js",
     "test": "jest --runInBand",
     "check:db": "node scripts/check-db.js",
+    "smoke": "node scripts/smoke-test.js",
     "hash-password": "node src/utils/generatePasswordHash.js"
   },
   "dependencies": {
