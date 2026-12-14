@@ -36,8 +36,6 @@ Send `Authorization: Bearer <token>` on every route except logins, patient regis
 | Method | Path | Token | Stored procedure |
 |---|---|---|---|
 | POST | `/auth/login` | — | users / user_roles / roles. SuperAdmin and Admin accounts only (others get data.StatusCode 403 and use their own `/…-auth/login`) |
-| POST | `/auth/superadmin-login` | — | users / user_roles / roles |
-| POST | `/auth/admin-login` | — | users / user_roles / roles |
 | POST | `/patient-auth/register` | — or SuperAdmin / Admin | Full patient registration (account + profile): sp_RegisterPatient. No token = self-signup (landing page); a SuperAdmin or Admin token = registered by staff from their portal |
 | POST | `/patient-auth/login` | — | sp_GetPatientForLogin |
 | POST | `/doctor-auth/register` | SuperAdmin | Full doctor registration (account + profile in one call): sp_RegisterDoctor |
@@ -90,7 +88,7 @@ Send `Authorization: Bearer <token>` on every route except logins, patient regis
 | GET | `/doctor-prescriptions?search=&status=&category=&fromDate=&toDate=&patientId=&doctorId=&sort=&page=&pageSize=` | Doctor | sp_Doctor_GetPrescriptions (search, filters, sort and paging run in the procedure) |
 | GET | `/doctor-prescriptions/presets[?category=]` | Doctor | sp_Doctor_GetPrescriptionPresets |
 | GET | `/doctor-prescriptions/medicines?q=&limit=&category=&inStockOnly=` | Doctor | sp_Formulary_SearchMedicines |
-| GET / PUT / DELETE | `/doctor-prescriptions/:id` | Doctor | sp_Doctor_GetPrescriptionById / UpdatePrescription (`amendmentNote`) / DeletePrescription (optional `reason`) |
+| GET / PUT / DELETE | `/doctor-prescriptions/:id` | Doctor | sp_Doctor_GetPrescriptionById / UpdatePrescription / DeletePrescription (optional `reason`) |
 | POST | `/doctor-prescriptions/:id/cancel` | Doctor | sp_Doctor_CancelPrescription (optional `reason`) |
 | POST | `/doctor-prescriptions/:id/refill` | Doctor | sp_Doctor_RefillPrescription |
 | GET | `/patient-prescriptions[?page=&pageSize=]` and `/patient-prescriptions/:id` | Patient | sp_GetPatientPrescriptions / sp_GetPatientPrescriptionById (own prescriptions only) |

@@ -49,3 +49,25 @@ describe("GET /api/v1/doctor-appointments", () => {
     expect((await get("", `Bearer ${signToken({ sub: 1, roleName: "Patient" })}`)).status).toBe(403);
   });
 });
+
+describe("GET /api/v1/doctor-appointments/patients", () => {
+  afterEach(() => jest.restoreAllMocks());
+  it("one row per patient with visit count and last appointment; doctor from the token", async () => {
+    const query = jest.spyOn(sequelize, "query").mockResolvedValue([
+      { AppointmentId: 1, PatientId: 4, PatientName: "Ravi K", PatientMRN: "M4", PatientPhone: "999", AppointmentDateTime: "2026-11-01T10:00:00", Status: "Completed" },
+      { AppointmentId: 2, PatientId: 4, PatientName: "Ravi K", PatientMRN: "M4", PatientPhone: "999", AppointmentDateTime: "2026-12-01T10:00:00", Status: "Scheduled" },
+      { AppointmentId: 3, PatientId: 2, PatientName: "Anil B", PatientMRN: "M2", PatientPhone: "888", AppointmentDateTime: "2026-11-05T09:00:00", Status: "Completed" },
+    ]);
+    const res = await get("/patients");
+    expect(res.status).toBe(200);
+    expect(query.mock.calls[0][1].replacements).toMatchObject({ userId: 9, fromDate: null, toDate: null, status: null });
+    expect(res.body.meta.total).toBe(2);
+    expect(res.body.data.map((p) => p.PatientName)).toEqual(["Anil B", "Ravi K"]);
+    expect(res.body.data[1]).toMatchObject({ PatientId: 4, TotalAppointments: 2, LastStatus: "Scheduled", LastAppointmentDateTime: "2026-12-01T10:00:00" });
+  });
+  it("search narrows the patients; Doctor only", async () => {
+    jest.spyOn(sequelize, "query").mockResolvedValue([{ PatientId: 4, PatientName: "Ravi K", AppointmentDateTime: "2026-11-01T10:00:00", Status: "Completed" }, { PatientId: 2, PatientName: "Anil B", AppointmentDateTime: "2026-11-05T09:00:00", Status: "Completed" }]);
+    expect((await get("/patients?search=ravi")).body.data).toHaveLength(1);
+    expect((await get("/patients", `Bearer ${signToken({ sub: 3, roleName: "Patient" })}`)).status).toBe(403);
+  });
+});

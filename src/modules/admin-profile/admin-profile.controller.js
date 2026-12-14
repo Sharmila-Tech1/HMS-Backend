@@ -3,6 +3,7 @@ const service = require("./admin-profile.service");
 const { listPage, isRefined } = require("../../utils/paginate");
 const { success } = require("../../utils/response");
 const { asyncHandler, ApiError } = require("../../middleware/error.middleware");
+const rules = require("../../utils/rules");
 const { byIdOrUsername } = require("../../utils/lookup");
 const patientProfile = require("../patient-profile/patient-profile.service");
 // Staff edit a patient with the same form/rules the patient has on PUT /patient-profile.
@@ -12,12 +13,12 @@ const { profileSchema: updatePatientSchema } = require("../patient-profile/patie
 const optional = (schema) => schema.allow(null).default(null);
 
 const createSchema = Joi.object({
-  firstName: Joi.string().trim().max(100).required(),
-  lastName: optional(Joi.string().trim().max(100)),
-  phone: Joi.string().trim().max(20).required(),
+  firstName: rules.personName(100).required(),
+  lastName: optional(rules.personName(100)),
+  phone: rules.phone.required(),
   email: optional(Joi.string().trim().lowercase().email().max(150)),
-  designation: optional(Joi.string().trim().max(100)),
-  department: optional(Joi.string().trim().max(100)),
+  designation: optional(rules.label(100)),
+  department: optional(rules.label(100)),
 });
 
 // The profile always belongs to the signed-in Admin; the user id comes from the token, never the body.
