@@ -1,4 +1,5 @@
 const { runSp } = require("../../utils/sp");
+const { pharmacyPage } = require("../../utils/paginate");
 
 // The DB team's purchase-order procedures (HIMS_Purchase_Order_Stored_Procedures_Final_2.sql).
 // Each one checks @LoggedInUserId is an active Pharmacist / Admin / SuperAdmin and reports failures as
@@ -10,6 +11,8 @@ const first = async (promise) => (await promise)[0];
 // Every row repeats two counts: total_rows (matching the filters, for paging) and TotalOrders
 // (every PO, unfiltered). Both move into meta. ponytail: an empty page can report neither, so they are 0 / null.
 async function list(loggedInUserId, { search, status, receivableOnly, supplierId, pageNumber, pageSize }) {
+  const statuses = String(status ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  if (statuses.length > 1) return listSeveralStatuses(loggedInUserId, { search, statuses, receivableOnly, supplierId, pageNumber, pageSize });
   const rows = await runSp(
     `EXEC dbo.sp_GetPurchaseOrders @LoggedInUserId = :loggedInUserId, @Search = :search, @Status = :status,
       @ReceivableOnly = :receivableOnly, @SupplierId = :supplierId, @PageNumber = :pageNumber, @PageSize = :pageSize`,
@@ -25,6 +28,24 @@ async function list(loggedInUserId, { search, status, receivableOnly, supplierId
       totalRows: head.total_rows ?? head.TotalRows ?? 0,
       totalOrders: head.TotalOrders ?? null,
     },
+  };
+}
+
+// The procedure takes one status, so for several we read every matching row unfiltered and keep the wanted ones.
+// ponytail: fine for a pharmacy's order book; push the list into @Status (a comma list) when it grows large.
+async function listSeveralStatuses(loggedInUserId, { search, statuses, receivableOnly, supplierId, pageNumber, pageSize }) {
+  const rows = await runSp(
+    `EXEC dbo.sp_GetPurchaseOrders @LoggedInUserId = :loggedInUserId, @Search = :search, @Status = :status,
+      @ReceivableOnly = :receivableOnly, @SupplierId = :supplierId, @PageNumber = :pageNumber, @PageSize = :pageSize`,
+    { loggedInUserId, search, status: null, receivableOnly: receivableOnly ? 1 : 0, supplierId, pageNumber: 1, pageSize: 0 }
+  );
+  const matching = rows
+    .filter((r) => statuses.includes(r.Status))
+    .map(({ total_rows, TotalRows, TotalOrders, ...row }) => row);
+  const page = pharmacyPage(matching, { pageNumber, pageSize });
+  return {
+    items: page.data,
+    meta: { ...page.meta, totalOrders: rows[0]?.TotalOrders ?? null },
   };
 }
 

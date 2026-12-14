@@ -2,11 +2,13 @@ const Joi = require("joi");
 const service = require("./pharmacy-expiry.service");
 const { success } = require("../../utils/response");
 const { asyncHandler } = require("../../middleware/error.middleware");
+const rules = require("../../utils/rules");
+const { PHARMACY_PAGE_KEYS, pharmacyPage } = require("../../utils/paginate");
 
 // Same conventions as the other pharmacy modules: blank = not sent; optional = null for the procedure.
 const optional = (schema) => schema.empty("").allow(null).default(null);
 const id = Joi.number().integer().positive();
-const text = (max) => Joi.string().trim().max(max);
+const text = rules.plain;
 
 // sp_GetExpiringBatches accepts ALL | EXPIRED | WITHIN_7_DAYS | WITHIN_30_DAYS | WITHIN_90_DAYS | OVER_90_DAYS
 // and rejects NULL. The page's tab keys (expired | 7 | 30 | 90 | 90plus) are mapped; the procedure's own
@@ -24,12 +26,12 @@ const bucket = Joi.string().trim().lowercase().empty("").default("all").valid(..
   .messages({ "any.only": "bucket must be one of: expired, 7, 30, 90, 90plus (or empty for all)." });
 
 const idParamSchema = Joi.object({ id: id.required() });
-const batchesQuerySchema = Joi.object({ bucket });
-const returnsQuerySchema = Joi.object({ status: optional(text(30)) }); // empty = all (NULL)
+const batchesQuerySchema = Joi.object({ bucket, ...PHARMACY_PAGE_KEYS });
+const returnsQuerySchema = Joi.object({ status: optional(text(30)), ...PHARMACY_PAGE_KEYS }); // status empty = all (NULL)
 
 const createReturnSchema = Joi.object({
   batchId: id.required(),
-  quantity: Joi.number().integer().min(1).required(),
+  quantity: Joi.number().integer().min(1).max(1000000).required(),
   reason: text(500).required(), // sp_CreateSupplierReturn rejects an empty reason
   source: optional(text(150)), // page sends the supplier name
 });
@@ -41,13 +43,13 @@ const statusSchema = Joi.object({
 
 // LoggedInUserId is always the token's user, never the body.
 const expiringBatches = asyncHandler(async (req, res) => {
-  const data = await service.expiringBatches(req.user.id, { bucket: BUCKETS[req.query.bucket] });
-  return success(res, { data, message: `${data.length} batch(es) found.` });
+  const page = pharmacyPage(await service.expiringBatches(req.user.id, { bucket: BUCKETS[req.query.bucket] }), req.query);
+  return success(res, { data: page.data, meta: page.meta, message: `${page.meta.totalRows} batch(es) found.` });
 });
 
 const supplierReturns = asyncHandler(async (req, res) => {
-  const data = await service.supplierReturns(req.user.id, req.query);
-  return success(res, { data, message: `${data.length} return(s) found.` });
+  const page = pharmacyPage(await service.supplierReturns(req.user.id, req.query), req.query);
+  return success(res, { data: page.data, meta: page.meta, message: `${page.meta.totalRows} return(s) found.` });
 });
 
 const createReturn = asyncHandler(async (req, res) => {

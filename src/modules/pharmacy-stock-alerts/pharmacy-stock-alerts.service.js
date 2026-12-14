@@ -1,4 +1,5 @@
 const { runSp } = require("../../utils/sp");
+const { pharmacyPage } = require("../../utils/paginate");
 
 // The DB team's Stock Alerts procedures (StockAlerts_SPs_FINAL_1.sql). Both check @LoggedInUserId's role.
 // sp_GetStockAlerts returns one prioritised alert per medicine (OUT_OF_STOCK > EXPIRED > EXPIRING_SOON > LOW_STOCK)
@@ -7,7 +8,7 @@ const { runSp } = require("../../utils/sp");
 
 const SEVERITIES = { Critical: "critical", Warning: "warning", Information: "information" };
 
-async function list(loggedInUserId, { type, search, daysToExpiry }) {
+async function list(loggedInUserId, { type, search, daysToExpiry, pageNumber, pageSize }) {
   const rows = await runSp(
     `EXEC dbo.sp_GetStockAlerts @LoggedInUserId = :loggedInUserId, @AlertType = :type, @Search = :search,
       @DaysToExpiry = :daysToExpiry`,
@@ -20,7 +21,9 @@ async function list(loggedInUserId, { type, search, daysToExpiry }) {
     if (SEVERITIES[a.Severity]) meta[SEVERITIES[a.Severity]] += 1;
     if (a.Reviewed) meta.reviewed += 1;
   }
-  return { items, meta };
+  // Paging is cut after the counts, so the group badges always describe every active alert.
+  const page = pharmacyPage(items, { pageNumber, pageSize });
+  return { items: page.data, meta: { ...meta, totalRows: items.length, pageNumber: page.meta.pageNumber, pageSize: page.meta.pageSize, count: page.meta.count } };
 }
 
 // "Mark Reviewed" (reviewed = true) and its "Undo" (reviewed = false). Repeating either is a no-op 200.

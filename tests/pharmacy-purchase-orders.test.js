@@ -7,7 +7,11 @@ const pharmacist = `Bearer ${signToken({ sub: 14, roleName: "Pharmacist" })}`;
 const patient = `Bearer ${signToken({ sub: 40, roleName: "Patient" })}`;
 const api = (method, path, token = pharmacist) => request(app)[method](`/api/v1/pharmacy-purchase-orders${path}`).set("Authorization", token);
 
-const newPo = { supplierId: 1, expectedDelivery: "2026-11-05", priority: "Urgent", notes: "Monthly restock", items: [{ medicineId: 1, quantity: 10, unitCost: 14 }, { medicineId: 2, quantity: 50, unitCost: 5.5 }] };
+// A date 30 days out, worked out at run time: the procedure and the API both reject a past
+// expected-delivery date, so a hard-coded one makes this test fail once that day passes.
+const inDays = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+const expectedDelivery = inDays(30);
+const newPo = { supplierId: 1, expectedDelivery, priority: "Urgent", notes: "Monthly restock", items: [{ medicineId: 1, quantity: 10, unitCost: 14 }, { medicineId: 2, quantity: 50, unitCost: 5.5 }] };
 const lines = [
   { purchaseOrderItemId: 7, quantity: 200, batchNumber: "AMX-2601", expiryDate: "2027-12-31", purchasePrice: 32 },
   { purchaseOrderItemId: 8, quantity: 0 }, // not arrived
@@ -71,9 +75,9 @@ describe("pharmacy purchase orders", () => {
     expect(sqlOf()).toContain("EXEC dbo.sp_CreatePurchaseOrder @LoggedInUserId = :loggedInUserId, @SupplierId = :supplierId, @ExpectedDelivery = :expectedDelivery, @Priority = :priority, @Notes = :notes, @Items = :items");
     const p = paramsOf();
     expect(JSON.parse(p.items)).toEqual([{ MedicineId: 1, Quantity: 10, UnitCost: 14 }, { MedicineId: 2, Quantity: 50, UnitCost: 5.5 }]);
-    expect(p).toMatchObject({ loggedInUserId: 14, supplierId: 1, expectedDelivery: "2026-11-05", priority: "Urgent", notes: "Monthly restock" });
+    expect(p).toMatchObject({ loggedInUserId: 14, supplierId: 1, expectedDelivery, priority: "Urgent", notes: "Monthly restock" });
 
-    const { priority, notes, expectedDelivery, ...minimal } = newPo;
+    const { priority, notes, expectedDelivery: _drop, ...minimal } = newPo;
     await api("post", "/").send(minimal); // expected delivery is optional now that the procedure allows NULL
     expect(paramsOf(1)).toMatchObject({ priority: "Normal", notes: null, expectedDelivery: null });
   });
@@ -113,8 +117,8 @@ describe("pharmacy purchase orders", () => {
 
   it("validates input and roles before calling the database", async () => {
     const post = (body) => api("post", "/").send(body);
-    expect((await post({ ...newPo, expectedDelivery: "05/11/2026" })).status).toBe(422);
-    expect((await post({ ...newPo, expectedDelivery: "05/11/2026" })).status).toBe(422);
+    expect((await post({ ...newPo, expectedDelivery: "05/11/2026" })).status).toBe(422); // wrong format
+    expect((await post({ ...newPo, expectedDelivery: inDays(-1) })).status).toBe(422);   // in the past
     expect((await post({ ...newPo, items: [] })).status).toBe(422);
     expect((await post({ ...newPo, priority: "High" })).status).toBe(422);
     expect((await post({ ...newPo, items: [{ medicineId: 1, quantity: 0, unitCost: 5 }] })).status).toBe(422);

@@ -139,7 +139,7 @@ async function dispense(loggedInUserId, prescriptionId, { items, allowOverPrescr
   const other = [];
   for (const row of rest) {
     if (has(row, "batchnumber", "sellingprice", "unitprice")) receipt.push(row);
-    else if (has(row, "remainingqty", "balance", "pendingqty", "dueqty")) balances.push(row);
+    else if (has(row, "remainingquantity", "remainingqty", "balance", "pendingqty", "dueqty")) balances.push(row);
     else other.push(row);
   }
   return { ...(outcome ?? {}), receipt, balances, ...(other.length ? { other } : {}) };

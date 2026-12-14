@@ -24,7 +24,7 @@ describe("pharmacy stock alerts", () => {
     ]);
     const res = await api("get", "/");
     expect(res.status).toBe(200);
-    expect(res.body.meta).toEqual({ total: 3, critical: 1, warning: 1, information: 1, reviewed: 1 });
+    expect(res.body.meta).toMatchObject({ total: 3, totalRows: 3, critical: 1, warning: 1, information: 1, reviewed: 1 });
     expect(res.body.message).toBe("3 active alert(s).");
     expect(res.body.data[0]).toEqual({ AlertType: "OUT_OF_STOCK", Severity: "Critical", MedicineId: 3, CanCreatePO: true, Reviewed: false, AlertMessage: "Out of stock." });
     expect(sqlOf()).toContain("EXEC dbo.sp_GetStockAlerts @LoggedInUserId = :loggedInUserId, @AlertType = :type, @Search = :search, @DaysToExpiry = :daysToExpiry");

@@ -132,14 +132,14 @@ describe("pharmacy prescriptions", () => {
     query.mockResolvedValue([
       { success: true, StatusCode: 200, message: "2 medicine(s) dispensed.", NewStatus: "Partially Dispensed" },
       { PrescriptionDetailId: 31, MedicineName: "Ondansetron 4mg", BatchNumber: "OND-2601", ExpiryDate: "2027-06-30", Quantity: 10, SellingPrice: 4.5 },
-      { PrescriptionDetailId: 31, MedicineName: "Ondansetron 4mg", RemainingQty: 20 },
+      { PrescriptionDetailId: 31, MedicineName: "Ondansetron 4mg", RemainingQuantity: 20 },
     ]);
     const res = await api("post", "/9/dispense").send({ items });
     expect(res.status).toBe(200);
     expect(res.body.message).toBe("2 medicine(s) dispensed.");
     expect(res.body.data.NewStatus).toBe("Partially Dispensed");
     expect(res.body.data.receipt).toHaveLength(1);
-    expect(res.body.data.balances).toEqual([{ PrescriptionDetailId: 31, MedicineName: "Ondansetron 4mg", RemainingQty: 20 }]);
+    expect(res.body.data.balances).toEqual([{ PrescriptionDetailId: 31, MedicineName: "Ondansetron 4mg", RemainingQuantity: 20 }]);
     expect(sqlOf()).toContain("EXEC dbo.sp_Pharmacy_UpdateDispenseStatus @LoggedInUserId = :loggedInUserId, @PrescriptionId = :prescriptionId, @Items = :items, @IPAddress = :ipAddress, @AllowOverPrescribed = :allowOverPrescribed");
     const p = paramsOf();
     expect(JSON.parse(p.items)).toEqual([{ PrescriptionDetailId: 7, BatchId: 41, Quantity: 10 }]);
