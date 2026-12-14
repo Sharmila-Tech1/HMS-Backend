@@ -114,7 +114,7 @@ const updateSchema = Joi.object({
   reorderLevel: optional(count),
   dispensingRule: optional(Joi.string().valid(...RULES)),
   packSize: optional(Joi.number().integer().min(2)),
-  storageLocation: optional(text(100)),
+  storageLocation: Joi.string().trim().min(1).max(100).allow(null), // null = keep; "" or spaces is rejected
 }).custom((b, h) => {
   if (Object.values(b).every((v) => v === null)) return h.message("Send at least one field to change.");
   if (b.dispensingRule === "Pack" && !b.packSize) return h.message("packSize is required when dispensingRule is Pack.");

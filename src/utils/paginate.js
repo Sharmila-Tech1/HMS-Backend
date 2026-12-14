@@ -79,4 +79,15 @@ function listPage(rows, query = {}) {
 
 // ponytail: all of this runs in Node on the full list. Fine for hundreds or a few thousand rows; at that point ask the DB team
 // for @Search / @PageNumber / @PageSize (OFFSET/FETCH) + a total-count column, and swap the body of listPage() for them.
-module.exports = { PAGE_KEYS, LIST_KEYS, pageable, listable, paginate, refine, isRefined, listPage };
+// Pharmacy lists use pageNumber / pageSize, opt-in: pageSize 0 (or missing) returns every row. meta.totalRows = rows
+// matching the request before paging. Pages are cut in Node after the procedure returns, as in paginate() above.
+const PHARMACY_PAGE_KEYS = {
+  pageNumber: Joi.number().integer().min(1).empty("").default(1),
+  pageSize: Joi.number().integer().min(0).max(100000).empty("").default(0),
+};
+function pharmacyPage(rows, { pageNumber = 1, pageSize = 0 } = {}) {
+  const { data, meta } = pageSize ? paginate(rows, { page: pageNumber, pageSize }) : paginate(rows);
+  return { data, meta: { pageNumber, pageSize, count: data.length, totalRows: meta.total } };
+}
+
+module.exports = { PAGE_KEYS, LIST_KEYS, pageable, listable, paginate, refine, isRefined, listPage, PHARMACY_PAGE_KEYS, pharmacyPage };

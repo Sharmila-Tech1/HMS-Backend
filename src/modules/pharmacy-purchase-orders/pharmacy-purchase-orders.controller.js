@@ -18,7 +18,12 @@ const idParamSchema = Joi.object({ id: id.required() });
 
 const listQuerySchema = Joi.object({
   search: optional(Joi.string().trim().max(150)),
-  status: optional(Joi.string().valid(...STATUSES)),
+  // One status, or several comma-separated (status=Ordered,Approved).
+  status: optional(Joi.string().trim().custom((v, h) => (
+    v.split(",").map((s) => s.trim()).every((s) => STATUSES.includes(s))
+      ? v
+      : h.message(`status must be one of: ${STATUSES.join(", ")} (several can be sent comma-separated).`)
+  ))),
   receivableOnly: orDefault(Joi.boolean(), false), // true = only Ordered / Partially Received (Goods Received page)
   supplierId: optional(id),
   pageNumber: orDefault(Joi.number().integer().min(1), 1),

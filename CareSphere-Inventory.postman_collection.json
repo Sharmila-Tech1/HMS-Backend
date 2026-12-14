@@ -1,0 +1,1668 @@
+{
+  "info": {
+    "name": "CareSphere - Pharmacy Inventory API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Inventory page APIs. Run \"Pharmacist login\" first (saves {{pharmacistToken}}); Admin / SuperAdmin tokens work too. Every response is { success, message, data, meta? }. Errors: 401 no/expired token, 403 wrong role or inactive account, 404 not found, 409 conflict, 422 validation (errors[] lists each field), 400 other procedure rules. Each request has saved example responses."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://10.10.10.86:5000/api/v1"
+    },
+    {
+      "key": "pharmacistToken",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Pharmacist login",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/pharmacist-auth/login",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "pharmacist-auth",
+            "login"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"usernameOrEmail\": \"pharm1\",\n  \"password\": \"Pharm@123\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const t = pm.response.json().data?.token;",
+              "if (t) pm.collectionVariables.set('pharmacistToken', t);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get medicine categories",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{pharmacistToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/pharmacy-inventory/categories?includeInactive=false",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "pharmacy-inventory",
+            "categories"
+          ],
+          "query": [
+            {
+              "key": "includeInactive",
+              "value": "false"
+            }
+          ]
+        },
+        "description": "Category dropdown for filters and the Add Medicine form. Send `CategoryId` back as `categoryId`. includeInactive=true also returns disabled categories."
+      },
+      "response": [
+        {
+          "name": "200 OK",
+          "originalRequest": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pharmacistToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy-inventory/categories?includeInactive=false",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy-inventory",
+                "categories"
+              ],
+              "query": [
+                {
+                  "key": "includeInactive",
+                  "value": "false"
+                }
+              ]
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"success\": true,\n  \"message\": \"2 category(ies) found.\",\n  \"data\": [\n    {\n      \"CategoryId\": 1,\n      \"CategoryName\": \"Analgesic\",\n      \"Description\": \"Pain relief\",\n      \"IsActive\": true,\n      \"Message\": \"Medicine categories retrieved successfully.\"\n    },\n    {\n      \"CategoryId\": 3,\n      \"CategoryName\": \"Antibiotic\",\n      \"Description\": \"Bacterial infections\",\n      \"IsActive\": true,\n      \"Message\": \"Medicine categories retrieved successfully.\"\n    }\n  ]\n}"
+        }
+      ]
+    },
+    {
+      "name": "Get suppliers",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{pharmacistToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/pharmacy-inventory/suppliers?search=&status=All",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "pharmacy-inventory",
+            "suppliers"
+          ],
+          "query": [
+            {
+              "key": "search",
+              "value": ""
+            },
+            {
+              "key": "status",
+              "value": "All"
+            }
+          ]
+        },
+        "description": "Supplier dropdown and the Suppliers list. `search` matches name, contact person, phone or email. `status`: All (default) | Active | Inactive - filters on the supplier's is_active flag. Each row also carries `IsActive`, `MedicinesSupplied`, `OpenOrders` (purchase orders not yet Received/Cancelled) and `LastOrderDate` (null if never ordered). Send `SupplierId` back as `supplierId`."
+      },
+      "response": [
+        {
+          "name": "200 OK",
+          "originalRequest": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pharmacistToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy-inventory/suppliers?search=&status=All",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy-inventory",
+                "suppliers"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": ""
+                },
+                {
+                  "key": "status",
+                  "value": "All"
+                }
+              ]
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"success\": true,\n  \"message\": \"2 supplier(s) found.\",\n  \"data\": [\n    {\n      \"SupplierId\": 2,\n      \"SupplierName\": \"Cipla Ltd.\",\n      \"ContactPerson\": \"R. Mehta\",\n      \"Phone\": \"9876500011\",\n      \"Email\": \"orders@cipla.example\",\n      \"Address\": \"Mumbai\",\n      \"IsActive\": true,\n      \"MedicinesSupplied\": 18,\n      \"OpenOrders\": 2,\n      \"LastOrderDate\": \"2026-10-28T00:00:00.000Z\",\n      \"Message\": \"Suppliers retrieved successfully.\"\n    },\n    {\n      \"SupplierId\": 4,\n      \"SupplierName\": \"Sun Pharma\",\n      \"ContactPerson\": \"A. Iyer\",\n      \"Phone\": \"9876500022\",\n      \"Email\": \"supply@sunpharma.example\",\n      \"Address\": \"Hyderabad\",\n      \"IsActive\": true,\n      \"MedicinesSupplied\": 7,\n      \"OpenOrders\": 0,\n      \"LastOrderDate\": null,\n      \"Message\": \"Suppliers retrieved successfully.\"\n    }\n  ]\n}"
+        }
+      ]
+    },
+    {
+      "name": "Get storage locations",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{pharmacistToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/pharmacy-inventory/storage-locations",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "pharmacy-inventory",
+            "storage-locations"
+          ]
+        },
+        "description": "Distinct locations already in use (Location filter + the datalist on Add Medicine)."
+      },
+      "response": [
+        {
+          "name": "200 OK",
+          "originalRequest": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pharmacistToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy-inventory/storage-locations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy-inventory",
+                "storage-locations"
+              ]
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"success\": true,\n  \"message\": \"3 storage location(s) found.\",\n  \"data\": [\n    {\n      \"StorageLocation\": \"Rack A1\"\n    },\n    {\n      \"StorageLocation\": \"Rack B2\"\n    },\n    {\n      \"StorageLocation\": \"Cold Room 1\"\n    }\n  ]\n}"
+        }
+      ]
+    },
+    {
+      "name": "Get inventory summary",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{pharmacistToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/pharmacy-inventory/summary",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "pharmacy-inventory",
+            "summary"
+          ]
+        },
+        "description": "The four stat cards at the top of the Inventory page."
+      },
+      "response": [
+        {
+          "name": "200 OK",
+          "originalRequest": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pharmacistToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy-inventory/summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy-inventory",
+                "summary"
+              ]
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"success\": true,\n  \"message\": \"OK\",\n  \"data\": {\n    \"total_medicines\": 48,\n    \"low_stock\": 6,\n    \"expiring_soon\": 4,\n    \"critical_stock\": 2\n  }\n}"
+        }
+      ]
+    },
+    {
+      "name": "List medicines",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{pharmacistToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/pharmacy-inventory/medicines?search=&categoryId=&supplierId=&storageLocation=&status=&sortBy=name&sortDir=asc&pageNumber=1&pageSize=25",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "pharmacy-inventory",
+            "medicines"
+          ],
+          "query": [
+            {
+              "key": "search",
+              "value": ""
+            },
+            {
+              "key": "categoryId",
+              "value": ""
+            },
+            {
+              "key": "supplierId",
+              "value": ""
+            },
+            {
+              "key": "storageLocation",
+              "value": ""
+            },
+            {
+              "key": "status",
+              "value": ""
+            },
+            {
+              "key": "sortBy",
+              "value": "name"
+            },
+            {
+              "key": "sortDir",
+              "value": "asc"
+            },
+            {
+              "key": "pageNumber",
+              "value": "1"
+            },
+            {
+              "key": "pageSize",
+              "value": "25"
+            }
+          ]
+        },
+        "description": "Inventory table. Empty params are ignored. status: In Stock | Low Stock | Critical | Out of Stock | Expiring Soon | Expired. sortBy: name | stock | expiry | status. sortDir: asc | desc. Paging is opt-in: send pageNumber + pageSize to page the list; with no pageSize (or pageSize=0) every matching row is returned (Export CSV). Use meta.totalRows for the pager."
+      },
+      "response": [
+        {
+          "name": "200 OK",
+          "originalRequest": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pharmacistToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy-inventory/medicines?search=&categoryId=&supplierId=&storageLocation=&status=&sortBy=name&sortDir=asc&pageNumber=1&pageSize=25",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy-inventory",
+                "medicines"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": ""
+                },
+                {
+                  "key": "categoryId",
+                  "value": ""
+                },
+                {
+                  "key": "supplierId",
+                  "value": ""
+                },
+                {
+                  "key": "storageLocation",
+                  "value": ""
+                },
+                {
+                  "key": "status",
+                  "value": ""
+                },
+                {
+                  "key": "sortBy",
+                  "value": "name"
+                },
+                {
+                  "key": "sortDir",
+                  "value": "asc"
+                },
+                {
+                  "key": "pageNumber",
+                  "value": "1"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "25"
+                }
+              ]
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"success\": true,\n  \"message\": \"48 medicine(s) found.\",\n  \"data\": [\n    {\n      \"id\": 1,\n      \"medicine_name\": \"Paracetamol 500mg\",\n      \"generic_name\": \"Paracetamol\",\n      \"strength\": \"500mg\",\n      \"dosage_form\": \"Tablet\",\n      \"unit\": \"Tablet\",\n      \"category_name\": \"Analgesic\",\n      \"supplier_name\": \"Cipla Ltd.\",\n      \"storage_location\": \"Rack A1\",\n      \"reorder_level\": 200,\n      \"dispensing_rule\": \"Unit\",\n      \"pack_size\": null,\n      \"selling_price\": 2.5,\n      \"usable_stock\": 1450,\n      \"nearest_expiry\": \"2027-03-31T00:00:00.000Z\",\n      \"stock_level\": \"Healthy\",\n      \"status\": \"In Stock\"\n    },\n    {\n      \"id\": 2,\n      \"medicine_name\": \"Amoxicillin 250mg\",\n      \"generic_name\": \"Amoxicillin\",\n      \"strength\": \"250mg\",\n      \"dosage_form\": \"Capsule\",\n      \"unit\": \"Capsule\",\n      \"category_name\": \"Antibiotic\",\n      \"supplier_name\": \"Sun Pharma\",\n      \"storage_location\": \"Rack B2\",\n      \"reorder_level\": 100,\n      \"dispensing_rule\": \"Pack\",\n      \"pack_size\": 10,\n      \"selling_price\": 8,\n      \"usable_stock\": 80,\n      \"nearest_expiry\": \"2026-11-20T00:00:00.000Z\",\n      \"stock_level\": \"Low\",\n      \"status\": \"Expiring Soon\"\n    }\n  ],\n  \"meta\": {\n    \"pageNumber\": 1,\n    \"pageSize\": 25,\n    \"totalRows\": 48\n  }\n}"
+        }
+      ]
+    },
+    {
+      "name": "Get medicine by id",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{pharmacistToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/pharmacy-inventory/medicines/2",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "pharmacy-inventory",
+            "medicines",
+            "2"
+          ]
+        },
+        "description": "Medicine drawer: overview fields + `batches` (earliest expiry first; use batch_id in Adjust Stock) + `onOrder` (open purchase orders)."
+      },
+      "response": [
+        {
+          "name": "200 OK",
+          "originalRequest": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pharmacistToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy-inventory/medicines/2",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy-inventory",
+                "medicines",
+                "2"
+              ]
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"success\": true,\n  \"message\": \"OK\",\n  \"data\": {\n    \"id\": 2,\n    \"medicine_name\": \"Amoxicillin 250mg\",\n    \"generic_name\": \"Amoxicillin\",\n    \"strength\": \"250mg\",\n    \"dosage_form\": \"Capsule\",\n    \"unit\": \"Capsule\",\n    \"category_name\": \"Antibiotic\",\n    \"supplier_name\": \"Sun Pharma\",\n    \"storage_location\": \"Rack B2\",\n    \"reorder_level\": 100,\n    \"dispensing_rule\": \"Pack\",\n    \"pack_size\": 10,\n    \"selling_price\": 8,\n    \"usable_stock\": 80,\n    \"nearest_expiry\": \"2026-11-20T00:00:00.000Z\",\n    \"stock_level\": \"Low\",\n    \"status\": \"Expiring Soon\",\n    \"category_id\": 3,\n    \"supplier_id\": 4,\n    \"purchase_price\": 5.5,\n    \"total_batches\": 2,\n    \"last_updated\": \"2026-10-22T10:15:00.000Z\",\n    \"batches\": [\n      {\n        \"batch_id\": 7,\n        \"batch_number\": \"AMX-2611\",\n        \"expiry_date\": \"2026-11-20T00:00:00.000Z\",\n        \"quantity\": 30,\n        \"purchase_price\": 5.5,\n        \"supplier_name\": \"Sun Pharma\",\n        \"batch_status\": \"Expiring Soon\"\n      },\n      {\n        \"batch_id\": 9,\n        \"batch_number\": \"AMX-2705\",\n        \"expiry_date\": \"2027-05-31T00:00:00.000Z\",\n        \"quantity\": 50,\n        \"purchase_price\": 5.6,\n        \"supplier_name\": \"Sun Pharma\",\n        \"batch_status\": \"Active\"\n      }\n    ],\n    \"onOrder\": [\n      {\n        \"purchase_order_id\": 15,\n        \"po_number\": \"PO-2026-015\",\n        \"quantity_due\": 200\n      }\n    ]\n  }\n}"
+        },
+        {
+          "name": "404 Not found",
+          "originalRequest": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pharmacistToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy-inventory/medicines/999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy-inventory",
+                "medicines",
+                "999"
+              ]
+            }
+          },
+          "status": "Not Found",
+          "code": 404,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"success\": false,\n  \"message\": \"Medicine not found.\"\n}"
+        }
+      ]
+    },
+    {
+      "name": "Add medicine",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{pharmacistToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/pharmacy-inventory/medicines",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "pharmacy-inventory",
+            "medicines"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"categoryId\": 3,\n  \"medicineName\": \"Montelukast\",\n  \"genericName\": null,\n  \"strength\": \"10mg\",\n  \"dosageForm\": \"Tablet\",\n  \"unit\": \"Tablet\",\n  \"openingStock\": 100,\n  \"batchNumber\": \"MTK-2601\",\n  \"expiryDate\": \"2027-12-31\",\n  \"supplierId\": 2,\n  \"storageLocation\": \"Rack D3\",\n  \"reorderLevel\": 20,\n  \"dispensingRule\": \"Unit\",\n  \"packSize\": null,\n  \"purchasePrice\": 4.5,\n  \"sellingPrice\": 6\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "description": "Add New Medicine form. Required: categoryId, medicineName, strength, unit, supplierId, storageLocation, reorderLevel, purchasePrice, sellingPrice. batchNumber + expiryDate (YYYY-MM-DD, after today) required when openingStock > 0. dispensingRule Pack needs packSize >= 2 and openingStock a multiple of it. Strength is appended to the name unless already in it."
+      },
+      "response": [
+        {
+          "name": "201 Created",
+          "originalRequest": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pharmacistToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy-inventory/medicines",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy-inventory",
+                "medicines"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"categoryId\": 3,\n  \"medicineName\": \"Montelukast\",\n  \"genericName\": null,\n  \"strength\": \"10mg\",\n  \"dosageForm\": \"Tablet\",\n  \"unit\": \"Tablet\",\n  \"openingStock\": 100,\n  \"batchNumber\": \"MTK-2601\",\n  \"expiryDate\": \"2027-12-31\",\n  \"supplierId\": 2,\n  \"storageLocation\": \"Rack D3\",\n  \"reorderLevel\": 20,\n  \"dispensingRule\": \"Unit\",\n  \"packSize\": null,\n  \"purchasePrice\": 4.5,\n  \"sellingPrice\": 6\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "status": "Created",
+          "code": 201,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"success\": true,\n  \"message\": \"Montelukast 10mg added to inventory.\",\n  \"data\": {\n    \"success\": true,\n    \"message\": \"Montelukast 10mg added to inventory.\",\n    \"id\": 10,\n    \"MedicineId\": 10,\n    \"BatchId\": 21\n  }\n}"
+        },
+        {
+          "name": "409 Duplicate",
+          "originalRequest": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pharmacistToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy-inventory/medicines",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy-inventory",
+                "medicines"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"categoryId\": 3,\n  \"medicineName\": \"Montelukast\",\n  \"strength\": \"10mg\",\n  \"unit\": \"Tablet\",\n  \"openingStock\": 100,\n  \"batchNumber\": \"MTK-2601\",\n  \"expiryDate\": \"2027-12-31\",\n  \"supplierId\": 2,\n  \"storageLocation\": \"Rack D3\",\n  \"reorderLevel\": 20,\n  \"purchasePrice\": 4.5,\n  \"sellingPrice\": 6\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "status": "Conflict",
+          "code": 409,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"success\": false,\n  \"message\": \"Montelukast 10mg is already in inventory.\"\n}"
+        },
+        {
+          "name": "422 Validation failed",
+          "originalRequest": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pharmacistToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy-inventory/medicines",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy-inventory",
+                "medicines"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"categoryId\": 3,\n  \"medicineName\": \"Montelukast\",\n  \"strength\": \"10mg\",\n  \"unit\": \"Tablet\",\n  \"openingStock\": 100,\n  \"supplierId\": 2,\n  \"storageLocation\": \"Rack D3\",\n  \"reorderLevel\": 20,\n  \"purchasePrice\": 4.5,\n  \"sellingPrice\": 6\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "status": "Unprocessable Entity",
+          "code": 422,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"success\": false,\n  \"message\": \"Validation failed.\",\n  \"errors\": [\n    {\n      \"field\": \"batchNumber\",\n      \"message\": \"\\\"batchNumber\\\" is required\"\n    },\n    {\n      \"field\": \"expiryDate\",\n      \"message\": \"\\\"expiryDate\\\" is required\"\n    }\n  ]\n}"
+        }
+      ]
+    },
+    {
+      "name": "Update medicine",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{pharmacistToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/pharmacy-inventory/medicines/2",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "pharmacy-inventory",
+            "medicines",
+            "2"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"purchasePrice\": 5.75,\n  \"sellingPrice\": 8.5,\n  \"supplierId\": 4,\n  \"reorderLevel\": 120,\n  \"dispensingRule\": \"Pack\",\n  \"packSize\": 10,\n  \"storageLocation\": \"Rack B2\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "description": "Edit Medicine form. Every field is optional; omitted or null keeps the current value."
+      },
+      "response": [
+        {
+          "name": "200 OK",
+          "originalRequest": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pharmacistToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy-inventory/medicines/2",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy-inventory",
+                "medicines",
+                "2"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"purchasePrice\": 5.75,\n  \"sellingPrice\": 8.5,\n  \"supplierId\": 4,\n  \"reorderLevel\": 120,\n  \"dispensingRule\": \"Pack\",\n  \"packSize\": 10,\n  \"storageLocation\": \"Rack B2\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"success\": true,\n  \"message\": \"Medicine details updated.\",\n  \"data\": {\n    \"success\": true,\n    \"message\": \"Medicine details updated.\",\n    \"id\": 2,\n    \"MedicineId\": 2\n  }\n}"
+        }
+      ]
+    },
+    {
+      "name": "Adjust stock",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{pharmacistToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/pharmacy-inventory/medicines/2/adjust-stock",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "pharmacy-inventory",
+            "medicines",
+            "2",
+            "adjust-stock"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"batchId\": 7,\n  \"adjustmentType\": \"Damaged\",\n  \"quantity\": 5,\n  \"reason\": \"Broken blister strips\",\n  \"notes\": \"Found during shelf check\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "description": "Adjust Stock dialog. adjustmentType: Damaged | Expired | Lost | Returned | Correction. Only Correction can add stock (positive quantity) or remove it (negative); the others always remove `quantity`. reason is required whenever stock goes down."
+      },
+      "response": [
+        {
+          "name": "200 OK",
+          "originalRequest": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pharmacistToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy-inventory/medicines/2/adjust-stock",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy-inventory",
+                "medicines",
+                "2",
+                "adjust-stock"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"batchId\": 7,\n  \"adjustmentType\": \"Damaged\",\n  \"quantity\": 5,\n  \"reason\": \"Broken blister strips\",\n  \"notes\": \"Found during shelf check\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"success\": true,\n  \"message\": \"Stock updated successfully.\",\n  \"data\": {\n    \"success\": true,\n    \"message\": \"Stock updated successfully.\",\n    \"id\": 31,\n    \"StockMovementId\": 31,\n    \"MedicineId\": 2,\n    \"BatchId\": 7,\n    \"QuantityChanged\": -5,\n    \"AvailableStock\": 25\n  }\n}"
+        },
+        {
+          "name": "409 Not enough stock",
+          "originalRequest": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pharmacistToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy-inventory/medicines/2/adjust-stock",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy-inventory",
+                "medicines",
+                "2",
+                "adjust-stock"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"batchId\": 7,\n  \"adjustmentType\": \"Lost\",\n  \"quantity\": 50,\n  \"reason\": \"Missing from rack\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "status": "Conflict",
+          "code": 409,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"success\": false,\n  \"message\": \"Batch AMX-2611 has only 30 units - cannot remove 50.\"\n}"
+        }
+      ]
+    },
+    {
+      "name": "Get batches",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{pharmacistToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/pharmacy-inventory/batches?medicineId=&search=&expiryStatus=EXPIRING&expiryWithinDays=30&includeZeroStock=true",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "pharmacy-inventory",
+            "batches"
+          ],
+          "query": [
+            {
+              "key": "medicineId",
+              "value": ""
+            },
+            {
+              "key": "search",
+              "value": ""
+            },
+            {
+              "key": "expiryStatus",
+              "value": "EXPIRING"
+            },
+            {
+              "key": "expiryWithinDays",
+              "value": "30"
+            },
+            {
+              "key": "includeZeroStock",
+              "value": "true"
+            }
+          ]
+        },
+        "description": "Expiry Tracking page / batch lists. expiryStatus: ALL | EXPIRED | EXPIRING | VALID. EXPIRING = within expiryWithinDays."
+      },
+      "response": [
+        {
+          "name": "200 OK",
+          "originalRequest": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pharmacistToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy-inventory/batches?medicineId=&search=&expiryStatus=EXPIRING&expiryWithinDays=30&includeZeroStock=true",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy-inventory",
+                "batches"
+              ],
+              "query": [
+                {
+                  "key": "medicineId",
+                  "value": ""
+                },
+                {
+                  "key": "search",
+                  "value": ""
+                },
+                {
+                  "key": "expiryStatus",
+                  "value": "EXPIRING"
+                },
+                {
+                  "key": "expiryWithinDays",
+                  "value": "30"
+                },
+                {
+                  "key": "includeZeroStock",
+                  "value": "true"
+                }
+              ]
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"success\": true,\n  \"message\": \"1 batch(es) found.\",\n  \"data\": [\n    {\n      \"BatchId\": 7,\n      \"MedicineId\": 2,\n      \"MedicineName\": \"Amoxicillin 250mg\",\n      \"SupplierId\": 4,\n      \"SupplierName\": \"Sun Pharma\",\n      \"PurchaseOrderItemId\": null,\n      \"BatchNumber\": \"AMX-2611\",\n      \"ManufactureDate\": \"2025-11-20T00:00:00.000Z\",\n      \"ExpiryDate\": \"2026-11-20T00:00:00.000Z\",\n      \"BatchQuantity\": 30,\n      \"AvailableStock\": 30,\n      \"ReorderLevel\": 100,\n      \"ExpiryStatus\": \"Expiring\",\n      \"Message\": \"Medicine batches retrieved successfully.\"\n    }\n  ]\n}"
+        }
+      ]
+    },
+    {
+      "name": "Get stock movements",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{pharmacistToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/pharmacy-inventory/stock-movements?medicineId=2&batchId=&movementType=&fromDate=2026-10-01&toDate=2026-10-31&topN=500",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "pharmacy-inventory",
+            "stock-movements"
+          ],
+          "query": [
+            {
+              "key": "medicineId",
+              "value": "2"
+            },
+            {
+              "key": "batchId",
+              "value": ""
+            },
+            {
+              "key": "movementType",
+              "value": ""
+            },
+            {
+              "key": "fromDate",
+              "value": "2026-10-01"
+            },
+            {
+              "key": "toDate",
+              "value": "2026-10-31"
+            },
+            {
+              "key": "topN",
+              "value": "500"
+            }
+          ]
+        },
+        "description": "Stock Movement History (drawer tab + Stock Movements page). movementType: Purchase | Dispense | Return | Adjustment; show `display_type` in the UI. Newest first."
+      },
+      "response": [
+        {
+          "name": "200 OK",
+          "originalRequest": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pharmacistToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy-inventory/stock-movements?medicineId=2&batchId=&movementType=&fromDate=2026-10-01&toDate=2026-10-31&topN=500",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy-inventory",
+                "stock-movements"
+              ],
+              "query": [
+                {
+                  "key": "medicineId",
+                  "value": "2"
+                },
+                {
+                  "key": "batchId",
+                  "value": ""
+                },
+                {
+                  "key": "movementType",
+                  "value": ""
+                },
+                {
+                  "key": "fromDate",
+                  "value": "2026-10-01"
+                },
+                {
+                  "key": "toDate",
+                  "value": "2026-10-31"
+                },
+                {
+                  "key": "topN",
+                  "value": "500"
+                }
+              ]
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"success\": true,\n  \"message\": \"2 stock movement(s) found.\",\n  \"data\": [\n    {\n      \"created_at\": \"2026-10-22T10:15:00.000Z\",\n      \"movement_type\": \"Adjustment\",\n      \"display_type\": \"Damaged\",\n      \"note\": \"Damaged: Broken blister strips\",\n      \"reason\": \"Damaged: Broken blister strips\",\n      \"movement_quantity\": -5,\n      \"batch_number\": \"AMX-2611\",\n      \"notes\": \"Found during shelf check\",\n      \"performed_by\": \"pharm3\",\n      \"movement_id\": 31,\n      \"medicine_id\": 2,\n      \"batch_id\": 7\n    },\n    {\n      \"created_at\": \"2026-10-01T09:00:00.000Z\",\n      \"movement_type\": \"Purchase\",\n      \"display_type\": \"Received\",\n      \"note\": \"PO-2026-011\",\n      \"reason\": \"PO-2026-011\",\n      \"movement_quantity\": 50,\n      \"batch_number\": \"AMX-2705\",\n      \"notes\": null,\n      \"performed_by\": \"pharm3\",\n      \"movement_id\": 24,\n      \"medicine_id\": 2,\n      \"batch_id\": 9\n    }\n  ]\n}"
+        }
+      ]
+    },
+    {
+      "name": "Log pharmacy activity",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{pharmacistToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/pharmacy-inventory/activity",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "pharmacy-inventory",
+            "activity"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"activityType\": \"expiry_alert\",\n  \"message\": \"Amoxicillin 250mg batch AMX-2611 expires in 23 days\",\n  \"module\": \"Pharmacy\",\n  \"tableName\": \"medicine_batches\",\n  \"recordId\": \"7\",\n  \"oldValue\": null,\n  \"newValue\": {\n    \"daysLeft\": 23\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "description": "Only for activity the save APIs don't log themselves. Add / Update / Adjust Stock already write their audit entry, so don't call this after them. activityType: prescription_received | dispensed | stock_adjusted | received | medicine_created | po_created | returned | expiry_alert | transfer | medicine_updated | prescription_status."
+      },
+      "response": [
+        {
+          "name": "201 Created",
+          "originalRequest": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pharmacistToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy-inventory/activity",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy-inventory",
+                "activity"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"activityType\": \"expiry_alert\",\n  \"message\": \"Amoxicillin 250mg batch AMX-2611 expires in 23 days\",\n  \"module\": \"Pharmacy\",\n  \"tableName\": \"medicine_batches\",\n  \"recordId\": \"7\",\n  \"oldValue\": null,\n  \"newValue\": {\n    \"daysLeft\": 23\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "status": "Created",
+          "code": 201,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"success\": true,\n  \"message\": \"Activity logged.\",\n  \"data\": null\n}"
+        }
+      ]
+    },
+    {
+      "name": "Add new category",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{pharmacistToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/pharmacy-inventory/categories",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "pharmacy-inventory",
+            "categories"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"categoryName\": \"Antihistamine\",\n  \"description\": \"Allergy relief\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "description": "\"+ Add new\" in the Category dropdown of Add Medicine. categoryName required (max 100), description optional (max 500). Returns the new CategoryId - select it in the form. Procedure: sp_CreateMedicineCategory."
+      },
+      "response": [
+        {
+          "name": "201 Created",
+          "originalRequest": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pharmacistToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy-inventory/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy-inventory",
+                "categories"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"categoryName\": \"Antihistamine\",\n  \"description\": \"Allergy relief\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "status": "Created",
+          "code": 201,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"success\": true,\n  \"message\": \"Medicine category created successfully.\",\n  \"data\": {\n    \"CategoryId\": 7,\n    \"CategoryName\": \"Antihistamine\",\n    \"Message\": \"Medicine category created successfully.\"\n  }\n}"
+        },
+        {
+          "name": "409 Already exists",
+          "originalRequest": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pharmacistToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy-inventory/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy-inventory",
+                "categories"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"categoryName\": \"antihistamine\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "status": "Conflict",
+          "code": 409,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"success\": false,\n  \"message\": \"Medicine category already exists.\"\n}"
+        }
+      ]
+    },
+    {
+      "name": "Add new supplier",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{pharmacistToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/pharmacy-inventory/suppliers",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "pharmacy-inventory",
+            "suppliers"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"supplierName\": \"Medline Distributors\",\n  \"phone\": \"9876543210\",\n  \"contactPerson\": \"R. Rao\",\n  \"email\": \"orders@medline.in\",\n  \"address\": \"Hyderabad\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "description": "\"+ Add new\" in the Supplier dropdown of Add Medicine. supplierName (max 150) and phone (7-20 digits; + - spaces brackets allowed) required; contactPerson (max 100), email (max 150), address (max 500) optional. Returns the new SupplierId - select it in the form. 409 when a supplier with the same name OR phone exists. Procedure: sp_CreateSupplier."
+      },
+      "response": [
+        {
+          "name": "201 Created",
+          "originalRequest": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pharmacistToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy-inventory/suppliers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy-inventory",
+                "suppliers"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"supplierName\": \"Medline Distributors\",\n  \"phone\": \"9876543210\",\n  \"contactPerson\": \"R. Rao\",\n  \"email\": \"orders@medline.in\",\n  \"address\": \"Hyderabad\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "status": "Created",
+          "code": 201,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"success\": true,\n  \"message\": \"Supplier created successfully.\",\n  \"data\": {\n    \"success\": true,\n    \"message\": \"Supplier created successfully.\",\n    \"SupplierId\": 9\n  }\n}"
+        },
+        {
+          "name": "409 Already exists",
+          "originalRequest": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pharmacistToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy-inventory/suppliers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy-inventory",
+                "suppliers"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"supplierName\": \"Medline Distributors\",\n  \"phone\": \"9876543210\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "status": "Conflict",
+          "code": 409,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"success\": false,\n  \"message\": \"Supplier with the same name or phone already exists.\"\n}"
+        }
+      ]
+    },
+    {
+      "name": "Add new dosage form",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{pharmacistToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/pharmacy-inventory/dosage-forms",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "pharmacy-inventory",
+            "dosage-forms"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"dosageForm\": \"Spray\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "description": "\"+ Add new form\" in the Form dropdown of Add Medicine. dosageForm required: letters, spaces, brackets and hyphens only, max 30 (e.g. Spray). Procedure: sp_CreateDosageForm."
+      },
+      "response": [
+        {
+          "name": "201 Created",
+          "originalRequest": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pharmacistToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy-inventory/dosage-forms",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy-inventory",
+                "dosage-forms"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dosageForm\": \"Spray\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "status": "Created",
+          "code": 201,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"success\": true,\n  \"message\": \"Dosage form created successfully.\",\n  \"data\": {\n    \"DosageFormId\": 9,\n    \"DosageForm\": \"Spray\",\n    \"Message\": \"Dosage form created successfully.\"\n  }\n}"
+        },
+        {
+          "name": "409 Already exists",
+          "originalRequest": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pharmacistToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy-inventory/dosage-forms",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy-inventory",
+                "dosage-forms"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dosageForm\": \"Spray\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "status": "Conflict",
+          "code": 409,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"success\": false,\n  \"message\": \"Dosage form already exists.\"\n}"
+        }
+      ]
+    },
+    {
+      "name": "Get dosage forms",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{pharmacistToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/pharmacy-inventory/dosage-forms",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "pharmacy-inventory",
+            "dosage-forms"
+          ]
+        },
+        "description": "Active dosage forms (medicine_dosage_forms table) for the Form dropdown. Procedure: sp_GetDosageForms."
+      },
+      "response": [
+        {
+          "name": "200 OK",
+          "originalRequest": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pharmacistToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy-inventory/dosage-forms",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy-inventory",
+                "dosage-forms"
+              ]
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"success\": true,\n  \"message\": \"3 dosage form(s) found.\",\n  \"data\": [\n    {\n      \"DosageFormId\": 2,\n      \"DosageForm\": \"Capsule\"\n    },\n    {\n      \"DosageFormId\": 5,\n      \"DosageForm\": \"Syrup\"\n    },\n    {\n      \"DosageFormId\": 1,\n      \"DosageForm\": \"Tablet\"\n    }\n  ]\n}"
+        }
+      ]
+    }
+  ]
+}

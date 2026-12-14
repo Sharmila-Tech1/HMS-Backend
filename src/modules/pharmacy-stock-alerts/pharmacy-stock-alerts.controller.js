@@ -2,6 +2,7 @@ const Joi = require("joi");
 const service = require("./pharmacy-stock-alerts.service");
 const { success } = require("../../utils/response");
 const { asyncHandler } = require("../../middleware/error.middleware");
+const { PHARMACY_PAGE_KEYS } = require("../../utils/paginate");
 
 const id = Joi.number().integer().positive();
 const ALERT_TYPES = ["OUT_OF_STOCK", "EXPIRED", "EXPIRING_SOON", "LOW_STOCK", "PURCHASE_ORDER"];
@@ -14,6 +15,7 @@ const listQuerySchema = Joi.object({
     .messages({ "any.only": "type must be one of: ALL, OUT_OF_STOCK, EXPIRED, EXPIRING_SOON, LOW_STOCK, PURCHASE_ORDER." }),
   search: Joi.string().trim().max(150).empty("").allow(null).default(null),
   daysToExpiry: Joi.number().integer().min(0).max(3650).empty("").default(30),
+  ...PHARMACY_PAGE_KEYS,
 });
 
 // A purchase-order alert is identified by purchaseOrderId; every other alert by medicineId (never both).
