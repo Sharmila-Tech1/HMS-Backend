@@ -16,7 +16,6 @@ app.use(
     origin: config.corsOrigin,
     credentials: true,
     methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization", "X-Tunnel-Skip-Anti-Phishing-Page", "Ngrok-Skip-Browser-Warning"],
     optionsSuccessStatus: 204,
   })
 );
