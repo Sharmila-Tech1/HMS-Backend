@@ -11,7 +11,15 @@ const { notFoundHandler, errorHandler } = require("./middleware/error.middleware
 const app = express();
 
 app.use(helmet());
-app.use(cors({ origin: config.corsOrigin, credentials: true }));
+app.use(
+  cors({
+    origin: config.corsOrigin,
+    credentials: true,
+    methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization", "X-Tunnel-Skip-Anti-Phishing-Page", "Ngrok-Skip-Browser-Warning"],
+    optionsSuccessStatus: 204,
+  })
+);
 app.use((req, res, next) => {
   if (req.method === "GET" || req.method === "HEAD") return next();
   return express.json({ limit: "2mb" })(req, res, next);
