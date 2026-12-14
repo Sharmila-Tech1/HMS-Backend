@@ -1,3 +1,4 @@
+const { loginSourceLimiter } = require("../../middleware/rate-limit.middleware");
 const { Router } = require("express");
 const { forRole, schemas } = require("./accounts.controller");
 const { ROLES } = require("./accounts.service");
@@ -16,7 +17,7 @@ function buildAccountRouter(role, { register = true } = {}) {
 
   const guard = createdBy ? [requireTokenRole(...createdBy)] : [];
   if (register) router.post("/register", ...guard, validate(schemas.createAccountSchema), controller.createAccount);
-  if (loginSp) router.post("/login", validate(schemas.loginSchema), controller.login);
+  if (loginSp) router.post("/login", loginSourceLimiter, validate(schemas.loginSchema), controller.login);
 
   return router;
 }

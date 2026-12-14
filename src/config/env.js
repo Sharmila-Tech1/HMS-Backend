@@ -6,6 +6,14 @@ function required(name, fallback) {
   return value;
 }
 
+function positiveInt(name, fallback) {
+  const value = Number(process.env[name] ?? fallback);
+  if (!Number.isInteger(value) || value < 1 || value > 2147483647) {
+    throw new Error(`${name} must be an integer between 1 and 2147483647.`);
+  }
+  return value;
+}
+
 module.exports = {
   env: process.env.NODE_ENV || "development",
   port: Number(process.env.PORT) || 5000,
@@ -19,6 +27,14 @@ module.exports = {
     password: process.env.DB_PASSWORD || "",
     encrypt: process.env.DB_ENCRYPT === "true",
     logging: process.env.DB_LOGGING === "true",
+  },
+
+  rateLimits: {
+    windowMs: positiveInt("RATE_LIMIT_WINDOW_MS", 15 * 60 * 1000),
+    loginSource: positiveInt("LOGIN_SOURCE_LIMIT", 60),
+    loginAccount: positiveInt("LOGIN_ACCOUNT_LIMIT", 5),
+    registrationSource: positiveInt("REGISTRATION_SOURCE_LIMIT", 10),
+    bookingSource: positiveInt("BOOKING_SOURCE_LIMIT", 10),
   },
 
   jwt: {

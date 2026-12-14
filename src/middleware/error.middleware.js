@@ -42,6 +42,9 @@ function errorHandler(err, req, res, next) {
   }
 
   const status = err.status || err.statusCode || 500;
+  if (status === 429 && Number.isInteger(err.retryAfter)) {
+    res.set("Retry-After", String(err.retryAfter));
+  }
   // ponytail: Sequelize wraps driver errors (e.g. mssql) and its own
   // .message is sometimes blank; the real reason is on .original/.parent.
   const dbMessage = err.original?.message || err.parent?.message;

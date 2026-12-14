@@ -1,6 +1,7 @@
 const { QueryTypes } = require("sequelize");
 const { sequelize } = require("../../config/database");
 const { hashPassword, comparePassword } = require("../../utils/password");
+const { checkLoginAttempt } = require("../auth/login-attempts");
 const { signToken } = require("../../utils/jwt");
 const { runSp } = require("../../utils/sp");
 const { ApiError } = require("../../middleware/error.middleware");
@@ -51,7 +52,10 @@ async function userIdByUsername(username, options = {}) {
 
 async function login(role, usernameOrEmail, password) {
   const [user] = await runSp(`EXEC dbo.${ROLES[role].loginSp} @UsernameOrEmail = :usernameOrEmail`, { usernameOrEmail });
-  if (!user) throw new ApiError(401, "Invalid username/email or password.");
+  if (!user) {
+    await checkLoginAttempt(null, usernameOrEmail, () => false);
+    throw new ApiError(401, "Invalid username/email or password.");
+  }
 
   const isLocked = pick(user, "IsLocked", "is_locked", "isLocked");
   if (isLocked === true || isLocked === 1) throw new ApiError(423, "This account is locked.");
@@ -60,13 +64,9 @@ async function login(role, usernameOrEmail, password) {
 
   // Same message for "no user" and "wrong password" so accounts can't be enumerated.
   const hash = pick(user, ...HASH_KEYS);
-  if (!hash || !(await comparePassword(password, hash))) throw new ApiError(401, "Invalid username/email or password.");
-
-  // The token's sub must be users.id: every procedure's role check joins users/user_roles on it.
-  // A bare "Id" column can be the profile id (PharmacistId, DoctorId...), so the username lookup wins over it.
-  const userId = pick(user, "UserId", "user_id")
-    ?? (await userIdByUsername(pick(user, "Username", "user_name")))
-    ?? pick(user, "Id");
+  const userId = pick(user, "UserId", "user_id", "Id") ?? (await userIdByUsername(pick(user, "Username", "user_name")));
+  const valid = await checkLoginAttempt(userId, usernameOrEmail, () => Boolean(hash) && comparePassword(password, hash));
+  if (!valid) throw new ApiError(401, "Invalid username/email or password.");
   // Without an id every later request would run with an empty @UserId, so fail here, loudly.
   if (userId === undefined) {
     throw new ApiError(500, `${ROLES[role].loginSp} returned no user id column (got: ${Object.keys(user).join(", ")}).`);

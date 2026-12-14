@@ -1,3 +1,4 @@
+const { bookingSourceLimiter } = require("../../middleware/rate-limit.middleware");
 const { Router } = require("express");
 const controller = require("./patient-appointments.controller");
 const { requireTokenRole } = require("../../middleware/auth.middleware");
@@ -10,8 +11,7 @@ const slotIdSchemas = require("../doctor-availability/doctor-availability.contro
 const router = Router();
 
 // Public (no token): must stay above the Patient-only guard below.
-// Limited to 10 bookings per hour per IP.
-router.post("/book-from-landing", rateLimit(10, 60 * 60 * 1000), validate(landingBookSchema), controller.bookFromLandingPage);
+router.post("/book-from-landing", bookingSourceLimiter, validate(landingBookSchema), controller.bookFromLandingPage);
 
 // Public doctor names for the landing page (id, name, speciality only).
 router.get("/landing-doctors", validate(landingDoctorsQuerySchema, { source: "query" }), controller.landingDoctors);
