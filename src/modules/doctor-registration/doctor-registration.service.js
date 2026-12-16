@@ -31,7 +31,7 @@ async function register(superAdminId, { username, password, ...profile }) {
 async function getOwn(userId) {
   const [row] = await runSp("EXEC dbo.usp_Doctor_GetProfileByUserId @UserId = :userId", { userId });
   if (!row) throw new ApiError(404, "Doctor profile not found.");
-  return row;
+  return require("../doctor-profiles/doctor-profile.service").withPhotoUrl(row);
 }
 
 async function updateOwn(userId, profile) {

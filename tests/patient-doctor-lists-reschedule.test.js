@@ -46,9 +46,9 @@ describe("GET /patient-appointments/landing-doctors (public)", () => {
     expect(res.status).toBe(200);
     expect(res.body.message).toBe("3 doctor(s) found.");
     expect(res.body.data).toEqual([
-      { DoctorId: 9, DoctorName: "Arjun Rao", DepartmentId: 2, DepartmentName: "Neurology", ConsultationFee: 1000 },
-      { DoctorId: 8, DoctorName: "Sita Devi", DepartmentId: 1, DepartmentName: "Cardiology", ConsultationFee: 1000 },
-      { DoctorId: 7, DoctorName: "Radha Krishna", DepartmentId: 1, DepartmentName: "Cardiology", ConsultationFee: 1000 },
+      { DoctorId: 9, DoctorName: "Arjun Rao", DepartmentId: 2, DepartmentName: "Neurology", ConsultationFee: 1000, YearsOfExperience: null, Qualification: null, ProfileImageUrl: null },
+      { DoctorId: 8, DoctorName: "Sita Devi", DepartmentId: 1, DepartmentName: "Cardiology", ConsultationFee: 1000, YearsOfExperience: null, Qualification: null, ProfileImageUrl: null },
+      { DoctorId: 7, DoctorName: "Radha Krishna", DepartmentId: 1, DepartmentName: "Cardiology", ConsultationFee: 1000, YearsOfExperience: null, Qualification: null, ProfileImageUrl: null },
     ]);
   });
   it("each doctor shows their own fee", async () => {

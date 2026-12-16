@@ -1,3 +1,5 @@
+const fs = require("fs/promises");
+const path = require("path");
 const { runSp } = require("../../utils/sp");
 const { ApiError } = require("../../middleware/error.middleware");
 const { groupDoctors, hhmm } = require("../doctor-availability/doctor-availability.service");
@@ -14,6 +16,12 @@ const STAFF_DATES = "@DateOfJoining = :dateOfJoining, @EndOfWorkingDate = :endOf
 
 const pick = (row, ...keys) => keys.map((k) => row?.[k]).find((v) => v !== undefined && v !== null);
 
+// Every doctor row the APIs return carries ProfileImageUrl ("/uploads/doctors/7-1797248494395.png", or null).
+// The procedures name the column differently (ProfileImage, profileImage, profile_image...), so any spelling is read.
+const PHOTO_KEYS = ["ProfileImageUrl", "ProfileImage", "profileImageUrl", "profileImage", "profile_image_url", "profile_image"];
+const photoOf = (row) => pick(row, ...PHOTO_KEYS) ?? null;
+const withPhotoUrl = (row) => (row ? { ...row, ProfileImageUrl: photoOf(row) } : row);
+
 
 // usp_Doctor_GetAllDoctors takes @LoggedInUserId (Admin and SuperAdmin can list doctors). Each doctor comes back once,
 // with their slots under "availability" (see groupDoctors). Newest doctor first (highest id), before paging.
@@ -21,7 +29,7 @@ const pick = (row, ...keys) => keys.map((k) => row?.[k]).find((v) => v !== undef
 const ID_KEYS = ["DoctorId", "doctorId", "Id", "id"];
 const doctorId = (row) => Number(pick(row, ...ID_KEYS));
 async function list(loggedInUserId, options = {}) {
-  const rows = await runSp("EXEC dbo.usp_Doctor_GetAllDoctors @LoggedInUserId = :loggedInUserId", { loggedInUserId }, options);
+  const rows = (await runSp("EXEC dbo.usp_Doctor_GetAllDoctors @LoggedInUserId = :loggedInUserId", { loggedInUserId }, options)).map(withPhotoUrl);
   return groupDoctors(rows).sort((a, b) => doctorId(b) - doctorId(a));
 }
 
@@ -49,7 +57,7 @@ async function profileRow(loggedInUserId, doctorId) {
     { loggedInUserId, doctorId }
   );
   if (!profile) throw new ApiError(404, "Doctor not found.");
-  return profile;
+  return withPhotoUrl(profile);
 }
 
 const getOne = async (loggedInUserId, lookup) => profileRow(loggedInUserId, await resolveDoctorId(loggedInUserId, lookup));
@@ -105,7 +113,12 @@ async function publicDoctors() {
   for (const r of rows) {
     if (!doctors.has(r.DoctorId)) {
       const { DoctorId, FirstName, LastName, DepartmentId, DepartmentName, ConsultationFee } = r;
-      doctors.set(r.DoctorId, { DoctorId, FirstName, LastName, DepartmentId, DepartmentName, ConsultationFee, availability: [] });
+      const { ProfileImageUrl } = withPhotoUrl(r);
+      const YearsOfExperience = ci(r, "YearsOfExperience") ?? ci(r, "years_of_experience") ?? null;
+      const Qualification = ci(r, "Qualification") ?? null;
+      doctors.set(r.DoctorId, {
+        DoctorId, FirstName, LastName, DepartmentId, DepartmentName, ConsultationFee, YearsOfExperience, Qualification, ProfileImageUrl, availability: [],
+      });
     }
     if (r.AvailableDay) {
       doctors.get(r.DoctorId).availability.push({
@@ -146,7 +159,7 @@ async function byDepartment(loggedInUserId, departmentId) {
 
 // What a patient (or the public) may see of a doctor: no email, phone, username, user id or registration number.
 // Column names are matched ignoring case (the procedure returns camelCase), and sent out as PascalCase.
-const PATIENT_FIELDS = ["DoctorId", "DoctorCode", "FirstName", "LastName", "Gender", "Qualification", "DepartmentId", "YearsOfExperience",
+const PATIENT_FIELDS = ["DoctorId", "DoctorCode", "ProfileImageUrl", "FirstName", "LastName", "Gender", "Qualification", "DepartmentId", "YearsOfExperience",
   "ConsultationFee", "AvailableDays", "OpdStartTime", "OpdEndTime", "OpdCabin", "DutyStatus", "availability"];
 const ci = (row, name) => row[Object.keys(row).find((k) => k.toLowerCase() === name.toLowerCase())];
 function patientView(doctor) {
@@ -160,4 +173,55 @@ function patientView(doctor) {
   return out;
 }
 
-module.exports = { STAFF_DATES, publicDoctors, patientView, departments, byDepartment, list, getOne, create, update, remove, pick, PROFILE_PARAMS };
+// ---- Profile picture -------------------------------------------------------------------------------------------
+// The image is saved on disk under <project>/uploads/doctors (gitignored), served by app.js at /uploads/doctors.
+// The database keeps its URL path ("/uploads/doctors/7-1797248494395.png") through usp_Doctor_SetProfileImage.
+// ponytail: local disk, single server. Move to blob storage (or the database) if the API runs on more than one machine.
+const UPLOAD_ROOT = path.resolve(__dirname, "../../../uploads");
+const PHOTO_URL_PREFIX = "/uploads/doctors/";
+const fileOf = (url) => (typeof url === "string" && url.startsWith(PHOTO_URL_PREFIX) && !url.includes("..")
+  ? path.join(UPLOAD_ROOT, "doctors", path.basename(url)) : null);
+
+// Whose picture may this user change? SuperAdmin and Admin: any doctor. Doctor: only their own profile,
+// matched through the token's user id (usp_Doctor_GetProfileByUserId). Returns the DoctorId and the current picture.
+async function photoTarget({ id: userId, roleName }, lookup) {
+  if (roleName !== "Doctor") {
+    const doctorId = await resolveDoctorId(userId, lookup);
+    return { doctorId, previous: (await profileRow(userId, doctorId)).ProfileImageUrl };
+  }
+  const own = await require("../doctor-registration/doctor-registration.service").getOwn(userId);
+  const doctorId = Number(pick(own, ...ID_KEYS));
+  const isOwn = lookup.id
+    ? Number(lookup.id) === doctorId
+    : String(await require("../accounts/accounts.service").userIdByUsername(lookup.username)) === String(userId);
+  if (!isOwn) throw new ApiError(403, "You can change only your own profile picture.");
+  return { doctorId, previous: photoOf(own) };
+}
+
+// file = multer's in-memory upload ({ buffer }), already checked to be a JPEG, PNG or WebP by the controller.
+async function setPhoto(user, lookup, { buffer }, ext) {
+  const { doctorId, previous } = await photoTarget(user, lookup);
+  const url = `${PHOTO_URL_PREFIX}${doctorId}-${Date.now()}.${ext}`; // a new name each time, so browsers never show a cached old picture
+  const absPath = fileOf(url);
+  await fs.mkdir(path.dirname(absPath), { recursive: true });
+  await fs.writeFile(absPath, buffer);
+
+  let row;
+  try {
+    [row] = await runSp(
+      "EXEC dbo.usp_Doctor_SetProfileImage @LoggedInUserId = :loggedInUserId, @DoctorId = :doctorId, @ProfileImage = :profileImage",
+      { loggedInUserId: user.id, doctorId, profileImage: url }
+    );
+  } catch (err) {
+    await fs.rm(absPath, { force: true }); // the database refused it: don't leave an orphan file
+    throw err;
+  }
+  const oldFile = previous !== url && fileOf(previous); // replaced: remove the old file (only ever one saved here)
+  if (oldFile) await fs.rm(oldFile, { force: true });
+  return { message: row?.Message, data: { DoctorId: doctorId, ProfileImageUrl: url } };
+}
+
+module.exports = {
+  STAFF_DATES, publicDoctors, patientView, departments, byDepartment, list, getOne, create, update, remove, pick, PROFILE_PARAMS,
+  withPhotoUrl, photoOf, setPhoto,
+};

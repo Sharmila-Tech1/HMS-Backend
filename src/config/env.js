@@ -32,7 +32,7 @@ module.exports = {
   rateLimits: {
     windowMs: positiveInt("RATE_LIMIT_WINDOW_MS", 15 * 60 * 1000),
     loginSource: positiveInt("LOGIN_SOURCE_LIMIT", 60),
-    loginAccount: positiveInt("LOGIN_ACCOUNT_LIMIT", 5),
+    loginAccount: positiveInt("LOGIN_ACCOUNT_LIMIT", 15),
     registrationSource: positiveInt("REGISTRATION_SOURCE_LIMIT", 10),
     bookingSource: positiveInt("BOOKING_SOURCE_LIMIT", 10),
   },

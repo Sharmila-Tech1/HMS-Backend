@@ -1,3 +1,4 @@
+const path = require("path");
 const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
@@ -17,6 +18,13 @@ app.use((req, res, next) => {
 });
 app.use(express.urlencoded({ extended: true }));
 app.use(morgan(config.env === "production" ? "combined" : "dev", { stream: { write: (msg) => logger.info(msg.trim()) } }));
+
+// Doctor profile pictures are public (the landing page shows them): read-only, and allowed to load on other origins.
+// Only this folder is served; patient documents under uploads/ stay private behind their own download API.
+app.use("/uploads/doctors", (req, res, next) => {
+  res.set("Cross-Origin-Resource-Policy", "cross-origin");
+  next();
+}, express.static(path.resolve(__dirname, "../uploads/doctors"), { fallthrough: false, index: false, dotfiles: "deny" }));
 
 app.use("/api/v1", routes);
 

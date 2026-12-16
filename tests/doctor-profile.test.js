@@ -15,7 +15,7 @@ describe("/api/v1/doctor-profiles", () => {
   it("lists doctors with usp_Doctor_GetAllDoctors, passing the signed-in user id", async () => {
     query.mockResolvedValue([{ DoctorId: "7", UserId: "29" }]);
     const res = await request(app).get("/api/v1/doctor-profiles").set("Authorization", superAdminToken);
-    expect(res.body.data).toEqual([{ DoctorId: "7", UserId: "29" }]);
+    expect(res.body.data).toEqual([{ DoctorId: "7", UserId: "29", ProfileImageUrl: null }]);
     expect(query.mock.calls[0][0]).toBe("EXEC dbo.usp_Doctor_GetAllDoctors @LoggedInUserId = :loggedInUserId");
     expect(query.mock.calls[0][1].replacements).toEqual({ loggedInUserId: 8 });
   });
@@ -30,10 +30,10 @@ describe("/api/v1/doctor-profiles", () => {
     ]);
     const res = await request(app).get("/api/v1/doctor-profiles?pageSize=1").set("Authorization", superAdminToken);
     expect(res.body.meta.total).toBe(2);
-    expect(res.body.data).toEqual([{ DoctorId: "9", FirstName: "Ravi", availability: [] }]);
+    expect(res.body.data).toEqual([{ DoctorId: "9", FirstName: "Ravi", ProfileImageUrl: null, availability: [] }]);
     const page2 = await request(app).get("/api/v1/doctor-profiles?page=2&pageSize=1").set("Authorization", superAdminToken);
     expect(page2.body.data[0]).toEqual({
-      DoctorId: "7", FirstName: "Asha",
+      DoctorId: "7", FirstName: "Asha", ProfileImageUrl: null,
       availability: [
         { AvailabilityId: 10, DayOfWeek: "Monday", StartTime: "09:00", EndTime: "18:00", SlotMinutes: 30, ConsultationFee: 500 },
         { AvailabilityId: 11, DayOfWeek: "Tuesday", StartTime: "09:00", EndTime: "18:00", SlotMinutes: 30, ConsultationFee: 500 },
@@ -56,7 +56,7 @@ describe("/api/v1/doctor-profiles", () => {
     query.mockResolvedValue([{ DoctorId: "7", Username: "drjohn" }]);
     const res = await request(app).get("/api/v1/doctor-profiles/7").set("Authorization", superAdminToken);
     expect(res.status).toBe(200);
-    expect(res.body.data).toEqual({ DoctorId: "7", Username: "drjohn" });
+    expect(res.body.data).toEqual({ DoctorId: "7", Username: "drjohn", ProfileImageUrl: null });
     expect(query.mock.calls[0][1].replacements).toEqual({ loggedInUserId: 8, doctorId: 7 });
   });
 
@@ -87,7 +87,7 @@ describe("/api/v1/doctor-profiles", () => {
     query.mockResolvedValue([{ DoctorId: "7", UserId: "29" }]);
     const res = await request(app).get("/api/v1/doctor-profiles").set("Authorization", adminToken);
     expect(res.status).toBe(200);
-    expect(res.body.data).toEqual([{ DoctorId: "7", UserId: "29" }]);
+    expect(res.body.data).toEqual([{ DoctorId: "7", UserId: "29", ProfileImageUrl: null }]);
     expect(query.mock.calls[0][0]).toBe("EXEC dbo.usp_Doctor_GetAllDoctors @LoggedInUserId = :loggedInUserId");
   });
 

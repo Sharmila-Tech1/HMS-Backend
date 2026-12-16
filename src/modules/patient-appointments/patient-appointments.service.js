@@ -106,7 +106,7 @@ async function landingDoctors(departmentId) {
     .map((r) => {
       const v = doctorProfiles.patientView(r);
       const name = r.fullName ?? r.DoctorName ?? [v.FirstName, v.LastName].filter(Boolean).join(" ");
-      return { DoctorId: Number(v.DoctorId), DoctorName: String(name).trim(), DepartmentId: v.DepartmentId ?? null, DepartmentName: v.DepartmentName, ConsultationFee: v.ConsultationFee ?? null };
+      return { DoctorId: Number(v.DoctorId), DoctorName: String(name).trim(), DepartmentId: v.DepartmentId ?? null, DepartmentName: v.DepartmentName, ConsultationFee: v.ConsultationFee ?? null, YearsOfExperience: v.YearsOfExperience ?? null, Qualification: v.Qualification ?? null, ProfileImageUrl: v.ProfileImageUrl ?? null };
     })
     .sort((a, b) => b.DoctorId - a.DoctorId);
 }

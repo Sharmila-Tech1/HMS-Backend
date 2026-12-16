@@ -2,7 +2,7 @@ const Joi = require("joi");
 const service = require("./doctor-profile.service");
 const { listPage, paginate, PAGE_KEYS } = require("../../utils/paginate");
 const { success } = require("../../utils/response");
-const { asyncHandler } = require("../../middleware/error.middleware");
+const { asyncHandler, ApiError } = require("../../middleware/error.middleware");
 const { byIdOrUsername } = require("../../utils/lookup");
 
 // Same fields and rules as the registration form (usp_Doctor_UpdateProfile takes every one of them).
@@ -53,7 +53,24 @@ const doctorsByDepartment = asyncHandler(async (req, res) => {
   return success(res, { data, meta, message: `${meta.total} doctor(s) found.` });
 });
 
+// Profile picture: multipart/form-data with one image in the field "photo" (JPG, JPEG, PNG or WEBP, max 5 MB).
+// The file's first bytes must really be one of those images (a renamed file is refused).
+const IMAGE_TYPES = [
+  { ext: "jpg", test: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
+  { ext: "png", test: (b) => b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47 },
+  { ext: "webp", test: (b) => b.toString("ascii", 0, 4) === "RIFF" && b.toString("ascii", 8, 12) === "WEBP" },
+];
+
+const uploadPhoto = asyncHandler(async (req, res) => {
+  const file = req.file;
+  if (!file || !file.size) throw new ApiError(400, 'Attach the picture in a form-data field named "photo".');
+  const type = IMAGE_TYPES.find((t) => file.buffer.length >= 12 && t.test(file.buffer));
+  if (!type) throw new ApiError(400, "Only JPG, JPEG, PNG or WEBP images are allowed.");
+  const { data, message } = await service.setPhoto(req.user, byIdOrUsername(req.params.key), file, type.ext);
+  return success(res, { data, message: message || "Profile picture saved." });
+});
+
 module.exports = {
-  list, getOne, create, update, remove, departments, doctorsByDepartment,
+  list, getOne, create, update, remove, departments, doctorsByDepartment, uploadPhoto,
   schemas: { profileSchema, updateSchema: profileSchema, createSchema, doctorsQuerySchema },
 };
