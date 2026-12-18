@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # CareSphere HIMS — Backend API
 
 Node.js + Express REST API over the shared **HIMS** SQL Server database.
@@ -111,3 +112,6 @@ src/
 scripts/check-db.js
 sql/admin_profile.sql
 ```
+=======
+# HMS-Backend
+>>>>>>> c91ba725a9a74031bf17ffc08e48dfc8fbfc641d
