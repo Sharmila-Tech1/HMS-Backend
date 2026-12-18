@@ -185,6 +185,13 @@ const fileOf = (url) => (typeof url === "string" && url.startsWith(PHOTO_URL_PRE
 // Whose picture may this user change? SuperAdmin and Admin: any doctor. Doctor: only their own profile,
 // matched through the token's user id (usp_Doctor_GetProfileByUserId). Returns the DoctorId and the current picture.
 async function photoTarget({ id: userId, roleName }, lookup) {
+  if (roleName === "Admin") {
+    // usp_Doctor_GetProfile answers "Access denied." to Admin (single-profile reads are SuperAdmin-only); the list is open to Admin and carries the picture too.
+    const id = await resolveDoctorId(userId, lookup);
+    const row = (await list(userId)).find((d) => Number(pick(d, ...ID_KEYS)) === Number(id));
+    if (!row) throw new ApiError(404, "Doctor not found.");
+    return { doctorId: Number(id), previous: photoOf(row) };
+  }
   if (roleName !== "Doctor") {
     const doctorId = await resolveDoctorId(userId, lookup);
     return { doctorId, previous: (await profileRow(userId, doctorId)).ProfileImageUrl };

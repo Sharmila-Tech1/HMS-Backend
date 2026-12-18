@@ -24,8 +24,12 @@ describe("doctor profile picture", () => {
   beforeEach(() => {
     fs.rmSync(DIR, { recursive: true, force: true });
     current = null;
-    query = jest.spyOn(sequelize, "query").mockImplementation(async (sql) =>
-      (/usp_Doctor_GetProfile/.test(sql) ? [{ DoctorId: 7, UserId: 70, FirstName: "Ravi", ProfileImage: current }] : [{ StatusCode: 200 }]));
+    query = jest.spyOn(sequelize, "query").mockImplementation(async (sql, opts) => {
+      if (/usp_Doctor_GetAllDoctors/.test(sql)) return [{ DoctorId: 7, FirstName: "Ravi", ProfileImage: current }];
+      // the real usp_Doctor_GetProfile refuses Admin ("Access denied."), so an Admin upload must never call it
+      if (/usp_Doctor_GetProfile\b/.test(sql) && opts?.replacements?.loggedInUserId === 2) throw thrown(56010, "Access denied.");
+      return /usp_Doctor_GetProfile/.test(sql) ? [{ DoctorId: 7, UserId: 70, FirstName: "Ravi", ProfileImage: current }] : [{ StatusCode: 200 }];
+    });
   });
   afterEach(() => jest.restoreAllMocks());
   afterAll(() => fs.rmSync(DIR, { recursive: true, force: true }));
@@ -54,7 +58,10 @@ describe("doctor profile picture", () => {
   });
 
   it("Admin: any doctor. Doctor: only their own DoctorId", async () => {
-    expect((await upload(png, { auth: admin })).status).toBe(200);
+    const byAdmin = await upload(png, { auth: admin });
+    expect([byAdmin.status, byAdmin.body.data.ProfileImageUrl]).toEqual([200, expect.stringMatching(/^\/uploads\/doctors\/7-\d+\.png$/)]);
+    expect(setCall()[1].replacements).toMatchObject({ loggedInUserId: 2, doctorId: 7 });
+    expect((await upload(png, { auth: admin, key: 999 })).status).toBe(404); // not in the list
     query.mockClear();
     const own = await upload(png, { auth: doctor, key: 7 });
     expect(own.status).toBe(200);
